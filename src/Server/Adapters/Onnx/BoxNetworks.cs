@@ -27,13 +27,13 @@ internal static class BoxNetworks
     /// Shown one window of a car and little else, it doubts what it finds and gives a blurred outline. Over the windows, a
     /// lamp and a wheel, the half-tones of the outlines fell several times up to four and no further past it (16.12.2026).
     /// </remarks>
-    private const float LeastView = 4;
+    private const float MinView = 4;
 
     /// <summary>How far an outline may run over its box on every side, as a share of the longer side of the box.</summary>
     private const float Overrun = 0.4f;
 
     /// <summary>A thing that fills less of its box is none.</summary>
-    private const double LeastCoverage = 0.01;
+    private const double MinCoverage = 0.01;
 
     /// <summary>How steeply its doubt turns into the softness of an edge.</summary>
     private const float EdgeSteepness = 64;
@@ -62,7 +62,7 @@ internal static class BoxNetworks
     private static readonly string[] Outputs = ["masks", "iou_predictions"];
 
     /// <summary>The things in <paramref name="boxes"/> of <paramref name="picture"/>, numbered as the boxes; a box with nothing in it has none.</summary>
-    public static IEnumerable<FoundThing> Find(string looking, string outlining, SKBitmap picture, IReadOnlyList<PictureBox> boxes)
+    public static IEnumerable<DetectedObject> Find(string looking, string outlining, SKBitmap picture, IReadOnlyList<PictureBox> boxes)
     {
         List<SKRect> places = [.. boxes.Select(box => PlaceOf(box, picture))];
         SKRect part = ViewOf(places, picture.Width, picture.Height);
@@ -82,8 +82,8 @@ internal static class BoxNetworks
             SKBitmap mask = Masks.Laid(found, picture, frame, SKRect.Inflate(place, overrun, overrun));
             double coverage = Masks.CoverageOf(mask, SKRectI.Round(place));
 
-            if (coverage >= LeastCoverage)
-                yield return new FoundThing(index + 1, mask, coverage, Math.Clamp(outline.Sureness, 0, 1));
+            if (coverage >= MinCoverage)
+                yield return new DetectedObject(index + 1, mask, coverage, Math.Clamp(outline.Sureness, 0, 1));
             else
                 mask.Dispose();
         }
@@ -93,8 +93,8 @@ internal static class BoxNetworks
     public static SKRect ViewOf(IReadOnlyList<SKRect> places, int width, int height)
     {
         SKRect view = places.Aggregate(SKRect.Union);
-        float leastWidth = LeastView * places.Max(place => place.Width);
-        float leastHeight = LeastView * places.Max(place => place.Height);
+        float leastWidth = MinView * places.Max(place => place.Width);
+        float leastHeight = MinView * places.Max(place => place.Height);
 
         view.Inflate(Surroundings * view.Width, Surroundings * view.Height);
         view.Inflate(Math.Max(0, (leastWidth - view.Width) / 2), Math.Max(0, (leastHeight - view.Height) / 2));

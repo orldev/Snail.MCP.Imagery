@@ -5,7 +5,7 @@ using Snail.Imagery.Server.Application.Ports;
 
 namespace Snail.Imagery.Server.Extensions;
 
-/// <summary>Embeddings, which are no kind of work of the line.</summary>
+/// <summary>Embeddings, which are no kind of work of the queue.</summary>
 internal static class EmbeddingRegistration
 {
     extension(IServiceCollection services)
@@ -14,7 +14,7 @@ internal static class EmbeddingRegistration
         public IServiceCollection AddEmbeddings()
         {
             services.TryAddSingleton<IEmbeddingEngine, OnnxEngine>();
-            services.AddSingleton<EmbeddingDesk>();
+            services.AddSingleton<EmbeddingQueue>();
 
             return services;
         }

@@ -3,8 +3,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using SkiaSharp;
 using Snail.Imagery.Server.Adapters.Sqlite;
-using Snail.Imagery.Server.Application.Line;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Application.Queue;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -89,7 +89,7 @@ public sealed class EditingFlowTests : IDisposable
 
         HeldDrawingEngine engine = new();
         await using HostedServer second = new(_folder, engine);
-        await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => second.Part<WorkStore>().CountIn(WorkState.Done) == 1);
 
         Assert.Equal(2, engine.Photos.Count);
     }
@@ -113,12 +113,12 @@ public sealed class EditingFlowTests : IDisposable
     public async Task RemoveExpired_WithPhotosOfNoWork_DeletesThem()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
-        LineDesk desk = server.Part<LineDesk>();
+        WorkQueue queue = server.Part<WorkQueue>();
         string stray = Path.Combine(_folder.Data, "sources", $"{Guid.NewGuid():D}");
         await File.WriteAllTextAsync(stray, "1");
         await File.WriteAllTextAsync($"{stray}.2", "2");
 
-        desk.RemoveExpired();
+        queue.RemoveExpired();
 
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
     }

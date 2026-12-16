@@ -19,8 +19,8 @@ internal static class CutoutRules
         if (request.Boxes is null || request.Boxes.Any(box => box is null))
             return Refusals.Arguments("boxes holds null.", "Send a list of boxes, or leave it out for the subject of the picture.");
 
-        if (request.Boxes.Count > CutoutLimits.MostBoxes)
-            return Refusals.Arguments($"{request.Boxes.Count} boxes are asked for; the most is {CutoutLimits.MostBoxes}.", "Ask for the rest as another cutout.");
+        if (request.Boxes.Count > CutoutLimits.MaxBoxes)
+            return Refusals.Arguments($"{request.Boxes.Count} boxes are asked for; the most is {CutoutLimits.MaxBoxes}.", "Ask for the rest as another cutout.");
 
         if (request.Boxes.FirstOrDefault(box => !IsInside(box)) is { } outside)
             return Refusals.Arguments($"{outside} is not a box in the picture.", "Edges are shares of the picture from 0 to 1, left less than right and top less than bottom.");

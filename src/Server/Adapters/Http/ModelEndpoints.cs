@@ -13,7 +13,7 @@ internal static class ModelEndpoints
         /// <summary>The addresses of models.</summary>
         public IEndpointRouteBuilder MapModels()
         {
-            endpoints.MapGet("/models", (ModelDesk desk) => TypedResults.Json(desk.All(), ServerJson.Default.IReadOnlyListImageryModel));
+            endpoints.MapGet("/models", (ModelRegistry registry) => TypedResults.Json(registry.All(), ServerJson.Default.IReadOnlyListImageryModel));
             endpoints.MapGet("/models/{name}", FindAsync);
             endpoints.MapPut("/models/{name}", Install);
             endpoints.MapDelete("/models/{name}", RemoveAsync);
@@ -22,29 +22,29 @@ internal static class ModelEndpoints
         }
     }
 
-    private static async Task<IResult> FindAsync(string name, string? wait, ModelDesk desk, CancellationToken cancellationToken)
+    private static async Task<IResult> FindAsync(string name, string? wait, ModelRegistry registry, CancellationToken cancellationToken)
     {
         if (Waits.Of(wait) is not { } limit)
             return Waits.ProblemOf(wait).ToResult();
 
-        ImageryModel? model = await desk.FindSettledAsync(name, limit, cancellationToken);
+        ImageryModel? model = await registry.FindSettledAsync(name, limit, cancellationToken);
 
         return model is null ? Refusals.NoModel(name).ToResult() : TypedResults.Json(model, ServerJson.Default.ImageryModel);
     }
 
-    private static IResult Install(string name, Caller caller, ModelDesk desk)
+    private static IResult Install(string name, Caller caller, ModelRegistry registry)
     {
         if (!caller.CanManageModels)
             return Refusals.NoModelManagement.ToResult();
 
-        Ordered ordered = desk.Order(caller.Name, name);
+        InstallResult installed = registry.Install(caller.Name, name);
 
-        return ordered.Model is null
-            ? ordered.Refusal!.ToResult()
-            : TypedResults.Json(ordered.Model, ServerJson.Default.ImageryModel, statusCode: ordered.IsNew ? StatusCodes.Status202Accepted : StatusCodes.Status200OK);
+        return installed.Model is null
+            ? installed.Refusal!.ToResult()
+            : TypedResults.Json(installed.Model, ServerJson.Default.ImageryModel, statusCode: installed.IsNew ? StatusCodes.Status202Accepted : StatusCodes.Status200OK);
     }
 
-    private static async Task<IResult> RemoveAsync(string name, string? evenIfUsed, Caller caller, ModelDesk desk)
+    private static async Task<IResult> RemoveAsync(string name, string? evenIfUsed, Caller caller, ModelRegistry registry)
     {
         if (!caller.CanManageModels)
             return Refusals.NoModelManagement.ToResult();
@@ -52,7 +52,7 @@ internal static class ModelEndpoints
         if (!bool.TryParse(evenIfUsed ?? bool.FalseString, out bool isInsisting))
             return Refusals.Arguments($"evenIfUsed is '{evenIfUsed}'.", "It is true or false.").ToResult();
 
-        ImageryRefusal? refused = await desk.RemoveAsync(caller.Name, name, isInsisting);
+        ImageryRefusal? refused = await registry.RemoveAsync(caller.Name, name, isInsisting);
 
         return refused?.ToResult() ?? TypedResults.NoContent();
     }

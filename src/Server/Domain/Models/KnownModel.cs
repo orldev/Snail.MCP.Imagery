@@ -29,14 +29,14 @@ internal sealed record KnownModel
 
     /// <summary>One more file, from a repository of its own, that teaches the model to draw in fewer steps; null for a model without one.</summary>
     /// <remarks>It belongs to the model and not to a request: without it the number of steps in <see cref="UsualSteps"/> is too small.</remarks>
-    public WeightPart? Adapter { get; init; }
+    public RepositoryFiles? Adapter { get; init; }
 
     /// <summary>Everything that has to be on the disk to run it.</summary>
-    public IReadOnlyList<WeightPart> Parts
+    public IReadOnlyList<RepositoryFiles> Parts
     {
         get
         {
-            WeightPart own = new(Repository, Revision, Files);
+            RepositoryFiles own = new(Repository, Revision, Files);
 
             return Adapter is null ? [own] : [own, Adapter];
         }

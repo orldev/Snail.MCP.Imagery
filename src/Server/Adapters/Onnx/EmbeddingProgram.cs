@@ -28,7 +28,7 @@ internal static class EmbeddingProgram
     public static int Run(string folder) => Run(folder, ServerJson.Default.EmbeddingInstructions, Embedded);
 
     /// <summary>Writes a vector for every text; the exit code is as that of <see cref="Run(string)"/>.</summary>
-    public static int RunText(string folder) => Run(folder, ServerJson.Default.TextInstructions, Embedded);
+    public static int RunText(string folder) => Run(folder, ServerJson.Default.TextEmbeddingInstructions, Embedded);
 
     private static int Run<TTask>(string folder, JsonTypeInfo<TTask> shape, Func<TTask, IReadOnlyList<Embedding>> embed)
     {
@@ -68,9 +68,9 @@ internal static class EmbeddingProgram
         return [.. seen.Zip(vectors, (picture, vector) => new Embedding { Number = picture.Number, Vector = vector }), .. damaged];
     }
 
-    private static IReadOnlyList<Embedding> Embedded(TextInstructions task)
+    private static IReadOnlyList<Embedding> Embedded(TextEmbeddingInstructions task)
     {
-        IReadOnlyList<float[]> vectors = TextNetwork.Embed(task.Network, TextPieces.Of(task.Vocabulary, task.Texts));
+        IReadOnlyList<float[]> vectors = TextNetwork.Embed(task.Network, TextTokens.Of(task.Vocabulary, task.Texts));
 
         return [.. vectors.Select((vector, index) => new Embedding { Number = index + 1, Vector = vector })];
     }

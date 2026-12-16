@@ -16,12 +16,12 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
     private const string PhotoPart = "photo";
 
     /// <summary>What a form takes beside the photos: the request and the borders of the parts.</summary>
-    private const long MostWordsBytes = 128 * 1024;
+    private const long MaxWordsBytes = 128 * 1024;
 
     private const string HowToSend = "Send JSON to draw from words, or multipart/form-data to draw from photos: JSON as the part 'request' and each file as a part 'photo'.";
 
     /// <summary>Reads the body: JSON alone, or a form with photos.</summary>
-    public static async Task<(SentDrawing? Sent, Refused? Refused)> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
+    public static async Task<(SentDrawing? Sent, HttpRefusal? Refused)> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         try
         {
@@ -29,43 +29,43 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
         }
         catch (JsonException failure)
         {
-            return (null, Refused.Arguments($"The body is not a drawing: {failure.Message}", "Send what to draw as JSON, at least {\"prompt\": \"…\"}."));
+            return (null, HttpRefusal.Arguments($"The body is not a drawing: {failure.Message}", "Send what to draw as JSON, at least {\"prompt\": \"…\"}."));
         }
         catch (BadHttpRequestException failure)
         {
-            return (null, Refused.Arguments(failure.Message, $"JSON is at most 128 KB, and a photo in a form {ImageryLimits.MostPictureBytes} bytes.", failure.StatusCode));
+            return (null, HttpRefusal.Arguments(failure.Message, $"JSON is at most 128 KB, and a photo in a form {ImageryLimits.MaxPictureBytes} bytes.", failure.StatusCode));
         }
         catch (InvalidDataException failure)
         {
-            return (null, Refused.Arguments($"The form cannot be read: {failure.Message}", HowToSend));
+            return (null, HttpRefusal.Arguments($"The form cannot be read: {failure.Message}", HowToSend));
         }
     }
 
-    private static async Task<(SentDrawing? Sent, Refused? Refused)> OfJsonAsync(HttpRequest request, CancellationToken cancellationToken)
+    private static async Task<(SentDrawing? Sent, HttpRefusal? Refused)> OfJsonAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         DrawingRequest? drawing = await JsonSerializer.DeserializeAsync(request.Body, ServerJson.Default.DrawingRequest, cancellationToken);
 
-        return drawing is null ? (null, Refused.Arguments("The body is null.", HowToSend)) : (new SentDrawing(drawing, []), null);
+        return drawing is null ? (null, HttpRefusal.Arguments("The body is null.", HowToSend)) : (new SentDrawing(drawing, []), null);
     }
 
     /// <remarks>The limit is raised here and not for the address: JSON is read into memory whole, and it stays at the limit of the server.</remarks>
-    private static async Task<(SentDrawing? Sent, Refused? Refused)> OfFormAsync(HttpRequest request, CancellationToken cancellationToken)
+    private static async Task<(SentDrawing? Sent, HttpRefusal? Refused)> OfFormAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-            limit.MaxRequestBodySize = (long)DrawingLimits.MostPhotos * ImageryLimits.MostPictureBytes + MostWordsBytes;
+            limit.MaxRequestBodySize = (long)DrawingLimits.MaxPhotos * ImageryLimits.MaxPictureBytes + MaxWordsBytes;
 
         IFormCollection form = await request.ReadFormAsync(cancellationToken);
         IReadOnlyList<IFormFile> photos = form.Files.GetFiles(PhotoPart);
 
-        if (photos.Count is 0 or > DrawingLimits.MostPhotos)
-            return (null, Refused.Arguments($"The body has {photos.Count} files '{PhotoPart}'; it has 1 to {DrawingLimits.MostPhotos}.", HowToSend));
+        if (photos.Count is 0 or > DrawingLimits.MaxPhotos)
+            return (null, HttpRefusal.Arguments($"The body has {photos.Count} files '{PhotoPart}'; it has 1 to {DrawingLimits.MaxPhotos}.", HowToSend));
 
-        if (photos.Any(photo => photo.Length > ImageryLimits.MostPictureBytes))
-            return (null, Refused.Arguments($"A photo is larger than {ImageryLimits.MostPictureBytes} bytes.", "Send a smaller one.", StatusCodes.Status413PayloadTooLarge));
+        if (photos.Any(photo => photo.Length > ImageryLimits.MaxPictureBytes))
+            return (null, HttpRefusal.Arguments($"A photo is larger than {ImageryLimits.MaxPictureBytes} bytes.", "Send a smaller one.", StatusCodes.Status413PayloadTooLarge));
 
         string? words = form[RequestPart];
         DrawingRequest? drawing = string.IsNullOrWhiteSpace(words) ? null : JsonSerializer.Deserialize(words, ServerJson.Default.DrawingRequest);
 
-        return drawing is null ? (null, Refused.Arguments($"The body has no part '{RequestPart}'.", HowToSend)) : (new SentDrawing(drawing, photos), null);
+        return drawing is null ? (null, HttpRefusal.Arguments($"The body has no part '{RequestPart}'.", HowToSend)) : (new SentDrawing(drawing, photos), null);
     }
 }

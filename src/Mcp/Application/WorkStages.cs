@@ -10,7 +10,7 @@ internal static class WorkStages
     /// <summary>The server is done, and its files are on their way here.</summary>
     public static JobProgress Saving { get; } = new(2, All, "saving");
 
-    /// <summary>The work stands in the line.</summary>
+    /// <summary>The work stands in the queue.</summary>
     /// <remarks>A work nothing stands before may have begun already: the server is silent until what it was asked about changes, for up to 50 seconds.</remarks>
     /// <param name="ahead">How many works come before it.</param>
     public static JobProgress Waiting(int ahead) => new(0, All, ahead == 0 ? "first in the line, about to begin" : $"waiting, {ahead} ahead");

@@ -20,7 +20,7 @@ internal static class EmbeddingEndpoints
         /// <summary>The address of embeddings.</summary>
         public IEndpointRouteBuilder MapEmbeddings()
         {
-            endpoints.MapPost("/embeddings", EmbedAsync).WithMetadata(SentPictures.LimitOf(EmbeddingLimits.MostBytes));
+            endpoints.MapPost("/embeddings", EmbedAsync).WithMetadata(SentPictures.LimitOf(EmbeddingLimits.MaxBytes));
 
             return endpoints;
         }
@@ -29,17 +29,17 @@ internal static class EmbeddingEndpoints
     private static Task<IResult> EmbedAsync(
         Caller caller,
         HttpRequest request,
-        EmbeddingDesk desk,
+        EmbeddingQueue queue,
         IPictureFolders pictures,
         IOptions<ServerSettings> settings,
         CancellationToken cancellationToken) =>
         SentPictures.IsOfParts(request)
-            ? EmbedPicturesAsync(caller, request, desk, pictures, settings.Value, cancellationToken)
-            : EmbedTextsAsync(caller, request, desk, settings.Value, cancellationToken);
+            ? EmbedPicturesAsync(caller, request, queue, pictures, settings.Value, cancellationToken)
+            : EmbedTextsAsync(caller, request, queue, settings.Value, cancellationToken);
 
-    private static async Task<IResult> EmbedTextsAsync(Caller caller, HttpRequest request, EmbeddingDesk desk, ServerSettings settings, CancellationToken cancellationToken)
+    private static async Task<IResult> EmbedTextsAsync(Caller caller, HttpRequest request, EmbeddingQueue queue, ServerSettings settings, CancellationToken cancellationToken)
     {
-        (TextEmbeddingRequest? sent, Refused? unread) = await SentTexts.ReadAsync(request, cancellationToken);
+        (TextEmbeddingRequest? sent, HttpRefusal? unread) = await SentTexts.ReadAsync(request, cancellationToken);
 
         if (sent is null)
             return unread!.ToResult();
@@ -47,18 +47,18 @@ internal static class EmbeddingEndpoints
         if (EmbeddingRules.ProblemOf(sent) is { } problem)
             return problem.ToResult();
 
-        return AnswerOf(await desk.EmbedTextAsync(caller.Name, ModelFor(sent.Model, settings), sent.Texts, cancellationToken));
+        return AnswerOf(await queue.EmbedTextAsync(caller.Name, ModelFor(sent.Model, settings), sent.Texts, cancellationToken));
     }
 
     private static async Task<IResult> EmbedPicturesAsync(
         Caller caller,
         HttpRequest request,
-        EmbeddingDesk desk,
+        EmbeddingQueue queue,
         IPictureFolders pictures,
         ServerSettings settings,
         CancellationToken cancellationToken)
     {
-        (SentBatch<EmbeddingRequest>? sent, Refused? unread) = await SentPictures.ReadBatchAsync(request, ServerJson.Default.EmbeddingRequest, Example, EmbeddingLimits.MostBytes, cancellationToken);
+        (SentBatch<EmbeddingRequest>? sent, HttpRefusal? unread) = await SentPictures.ReadBatchAsync(request, ServerJson.Default.EmbeddingRequest, Example, EmbeddingLimits.MaxBytes, cancellationToken);
 
         if (sent is null)
             return unread!.ToResult();
@@ -66,20 +66,20 @@ internal static class EmbeddingEndpoints
         if (EmbeddingRules.ProblemOf(sent.Request, sent.Files.Count) is { } problem)
             return problem.ToResult();
 
-        using TakenFiles taken = new(pictures);
+        using UploadedFiles uploaded = new(pictures);
         List<ArrivedPicture> arrived = [];
 
         foreach (IFormFile file in sent.Files)
         {
-            ImageryRefusal? unfit = SourcePicture.ProblemOf(await taken.TakeInAsync(file, cancellationToken));
-            arrived.Add(new ArrivedPicture(taken.Paths.Count, taken.Paths[^1], unfit));
+            ImageryRefusal? unfit = SourcePicture.ProblemOf(await uploaded.TakeInAsync(file, cancellationToken));
+            arrived.Add(new ArrivedPicture(uploaded.Paths.Count, uploaded.Paths[^1], unfit));
         }
 
-        return AnswerOf(await desk.EmbedAsync(caller.Name, ModelFor(sent.Request.Model, settings), arrived, cancellationToken));
+        return AnswerOf(await queue.EmbedAsync(caller.Name, ModelFor(sent.Request.Model, settings), arrived, cancellationToken));
     }
 
     private static KnownModel ModelFor(string? name, ServerSettings settings) => ModelCatalog.Find(name ?? settings.DefaultFor(ModelPurpose.Embedding))!;
 
-    private static IResult AnswerOf(Embedded embedded) =>
-        embedded.Report is null ? embedded.Refusal!.ToResult() : TypedResults.Json(embedded.Report, ServerJson.Default.EmbeddingReport);
+    private static IResult AnswerOf(EmbeddingAnswer answer) =>
+        answer.Report is null ? answer.Refusal!.ToResult() : TypedResults.Json(answer.Report, ServerJson.Default.EmbeddingReport);
 }

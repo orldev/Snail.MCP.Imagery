@@ -30,7 +30,7 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
     private static IEnumerable<string> ProblemsOf(ServerSettings settings)
     {
         if (string.IsNullOrWhiteSpace(settings.DataFolder))
-            yield return $"{NameOf(nameof(settings.DataFolder))} is empty; it is the folder of the line and the pictures.";
+            yield return $"{NameOf(nameof(settings.DataFolder))} is empty; it is the folder of the queue and the pictures.";
 
         if (string.IsNullOrWhiteSpace(settings.ProgramsFolder))
             yield return $"{NameOf(nameof(settings.ProgramsFolder))} is empty; it is the folder of mflux's programs.";

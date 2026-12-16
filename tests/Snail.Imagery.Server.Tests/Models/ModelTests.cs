@@ -43,7 +43,7 @@ public sealed class ModelTests : IDisposable
     {
         IEnumerable<KnownModel> drawing = ModelCatalog.All.Where(model => model.UsualSteps is not null);
 
-        Assert.All(drawing, model => Assert.NotNull(MfluxHabits.Of(model.Name)));
+        Assert.All(drawing, model => Assert.NotNull(MfluxPresets.Of(model.Name)));
     }
 
     [Fact]

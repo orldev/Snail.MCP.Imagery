@@ -91,10 +91,10 @@ public sealed class ModelRemovalTests : IDisposable
         HeldWeights weights = new(_folder) { IsHoldingRemovals = true };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient client = server.Client();
-        ModelShelf shelf = server.Part<ModelShelf>();
+        ModelStorage storage = server.Part<ModelStorage>();
 
         Task<bool> removal = client.Models.TryRemoveAsync(Usual, evenIfUsed: true);
-        await Eventually.TrueAsync(() => shelf.IsWithdrawn(ServerFolder.Flux));
+        await Eventually.TrueAsync(() => storage.IsWithdrawn(ServerFolder.Flux));
         ImageryException drawing = await Assert.ThrowsAsync<ImageryException>(() => client.Drawings.StartAsync(Guid.NewGuid(), new DrawingRequest { Prompt = "a lemon" }));
         ImageryException install = await Assert.ThrowsAsync<ImageryException>(() => client.Models.StartInstallingAsync(Usual));
         weights.LetRemovalGo();

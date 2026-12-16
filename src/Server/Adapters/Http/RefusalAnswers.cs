@@ -8,7 +8,7 @@ internal static class RefusalAnswers
     extension(ImageryRefusal refusal)
     {
         /// <summary>The refusal as an answer of an endpoint.</summary>
-        public IResult ToResult() => new Refused(StatusOf(refusal.Type), refusal).ToResult();
+        public IResult ToResult() => new HttpRefusal(StatusOf(refusal.Type), refusal).ToResult();
     }
 
     private static int StatusOf(string type) => type switch

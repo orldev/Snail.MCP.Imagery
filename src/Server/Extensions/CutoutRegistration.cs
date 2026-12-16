@@ -15,7 +15,7 @@ internal static class CutoutRegistration
         public IServiceCollection AddCutouts()
         {
             services.TryAddSingleton<ICutoutEngine, OnnxEngine>();
-            services.AddKindOfWork<CutoutTask, CutoutWork>("cutout");
+            services.AddKindOfWork<CutoutTask, CutoutHandler>("cutout");
 
             return services;
         }

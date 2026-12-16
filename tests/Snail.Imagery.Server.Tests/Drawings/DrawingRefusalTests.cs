@@ -2,7 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using Snail.Imagery.Server.Adapters.Sqlite;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -18,13 +18,13 @@ public sealed class DrawingRefusalTests : IDisposable
     public static TheoryData<DrawingRequest> Impossible =>
     [
         new DrawingRequest { Prompt = " " },
-        new DrawingRequest { Prompt = new string('a', DrawingLimits.MostPromptLength + 1) },
+        new DrawingRequest { Prompt = new string('a', DrawingLimits.MaxPromptLength + 1) },
         new DrawingRequest { Prompt = "a", Model = "sdxl" },
         new DrawingRequest { Prompt = "a", Width = 250 },
         new DrawingRequest { Prompt = "a", Width = 240 },
         new DrawingRequest { Prompt = "a", Height = 2064 },
         new DrawingRequest { Prompt = "a", Steps = 0 },
-        new DrawingRequest { Prompt = "a", Steps = DrawingLimits.MostSteps + 1 },
+        new DrawingRequest { Prompt = "a", Steps = DrawingLimits.MaxSteps + 1 },
         new DrawingRequest { Prompt = "a", Seeds = [1, 1] },
         new DrawingRequest { Prompt = "a", Seeds = [-1] },
         new DrawingRequest { Prompt = "a", Seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9] }
@@ -71,7 +71,7 @@ public sealed class DrawingRefusalTests : IDisposable
         string address = $"/drawings/{Guid.NewGuid()}";
 
         JsonNode asked = await SentAsync(server, HttpMethod.Put, address, HttpStatusCode.Accepted, """{"prompt":"a lemon"}""");
-        await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => server.Part<WorkStore>().CountIn(WorkState.Done) == 1);
         JsonNode drawn = await SentAsync(server, HttpMethod.Get, address, HttpStatusCode.OK);
 
         Assert.Equal("normal", asked["urgency"]!.GetValue<string>());

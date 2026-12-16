@@ -77,7 +77,7 @@ internal sealed class ServerFolder : IDisposable
     /// <summary>Lays the adapter of a model out beside it, as a file of that size that takes no room.</summary>
     public void InstallAdapter(KnownModel model, long bytes)
     {
-        string file = new ModelShelf(Options.Create(new ServerSettings { ModelsFolder = Models })).AdapterOf(model)!;
+        string file = new ModelStorage(Options.Create(new ServerSettings { ModelsFolder = Models })).AdapterOf(model)!;
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         using FileStream adapter = File.Create(file);
 

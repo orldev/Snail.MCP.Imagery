@@ -24,7 +24,7 @@ public sealed class MfluxEngineTests : IDisposable
     {
         MfluxEngine engine = Engine("""printf '%s\n' "$@" > told; cat prompt.txt > heard; echo "$HF_HUB_OFFLINE $HF_HUB_CACHE" > where""");
 
-        DrawnFiles drawn = await engine.DrawAsync(Task("--help \"me\"", 3, 8), _pictures, CancellationToken.None);
+        DrawingResult drawn = await engine.DrawAsync(Task("--help \"me\"", 3, 8), _pictures, CancellationToken.None);
 
         string[] told = await File.ReadAllLinesAsync(Path.Combine(_pictures, "told"));
         Assert.Equal(
@@ -39,7 +39,7 @@ public sealed class MfluxEngineTests : IDisposable
     [Fact]
     public async Task Draw_WithOneSeed_ExpectsTheNameAsItWasGiven()
     {
-        DrawnFiles drawn = await Engine("exit 0").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+        DrawingResult drawn = await Engine("exit 0").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
 
         Assert.Equal(["drawn.png"], drawn.Files.Select(Path.GetFileName));
     }
@@ -47,7 +47,7 @@ public sealed class MfluxEngineTests : IDisposable
     [Fact]
     public async Task Draw_WhenMfluxFails_GivesItsLastWords()
     {
-        DrawnFiles drawn = await Engine("seq 1 5000; echo 'out of memory' >&2; exit 3").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+        DrawingResult drawn = await Engine("seq 1 5000; echo 'out of memory' >&2; exit 3").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
 
         Assert.Equal(RefusalTypes.Engine, drawn.Failure!.Type);
         Assert.Contains("exit code 3", drawn.Failure.Error, StringComparison.Ordinal);
@@ -62,7 +62,7 @@ public sealed class MfluxEngineTests : IDisposable
         using CancellationTokenSource source = new();
         string child = Path.Combine(_pictures, "child");
 
-        Task<DrawnFiles> drawing = engine.DrawAsync(Task("a lemon", 3), _pictures, source.Token);
+        Task<DrawingResult> drawing = engine.DrawAsync(Task("a lemon", 3), _pictures, source.Token);
         await Eventually.TrueAsync(() => File.Exists(child) && new FileInfo(child).Length > 1);
         int id = int.Parse(await File.ReadAllTextAsync(child), System.Globalization.CultureInfo.InvariantCulture);
         await source.CancelAsync();
@@ -76,7 +76,7 @@ public sealed class MfluxEngineTests : IDisposable
     {
         MfluxEngine engine = Engine();
 
-        DrawnFiles drawn = await engine.DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+        DrawingResult drawn = await engine.DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
 
         Assert.Null(engine.Version);
         Assert.Contains("mflux-generate-flux2", drawn.Failure!.Error, StringComparison.Ordinal);
@@ -97,7 +97,7 @@ public sealed class MfluxEngineTests : IDisposable
     {
         _folder.WriteProgram("mflux-generate-z-image-turbo", """echo "$2" > model""");
 
-        DrawnFiles drawn = await Engine().DrawAsync(Task("a lemon", 3) with { Model = ServerFolder.ZImage }, _pictures, CancellationToken.None);
+        DrawingResult drawn = await Engine().DrawAsync(Task("a lemon", 3) with { Model = ServerFolder.ZImage }, _pictures, CancellationToken.None);
 
         Assert.Null(drawn.Failure);
         Assert.Equal("z-image-turbo", (await File.ReadAllTextAsync(Path.Combine(_pictures, "model"))).Trim());
@@ -126,7 +126,7 @@ public sealed class MfluxEngineTests : IDisposable
     {
         _folder.WriteProgram("mflux-upscale-seedvr2", """printf '%s\n' "$@" > told; echo "$HF_HUB_OFFLINE $HF_HUB_CACHE" > where""");
 
-        EnlargedFile enlarged = await Engine().EnlargeAsync(new EnlargementInstructions("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
+        EnlargementResult enlarged = await Engine().EnlargeAsync(new EnlargementInstructions("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
 
         Assert.Equal(
             "--model seedvr2-3b --image-path /p/small.png --resolution 1500 --output larger.png --no-exif --low-ram --seed 1",
@@ -140,7 +140,7 @@ public sealed class MfluxEngineTests : IDisposable
     {
         _folder.WriteProgram("mflux-upscale-seedvr2", "echo 'out of memory' >&2; exit 3");
 
-        EnlargedFile enlarged = await Engine().EnlargeAsync(new EnlargementInstructions("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
+        EnlargementResult enlarged = await Engine().EnlargeAsync(new EnlargementInstructions("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
 
         Assert.Null(enlarged.File);
         Assert.Contains("out of memory", enlarged.Failure!.Error, StringComparison.Ordinal);
@@ -164,7 +164,7 @@ public sealed class MfluxEngineTests : IDisposable
 
     private MfluxEngine Engine(string script)
     {
-        _folder.WriteProgram(MfluxHabits.Of(ServerFolder.Flux.Name)!.Program, script);
+        _folder.WriteProgram(MfluxPresets.Of(ServerFolder.Flux.Name)!.Program, script);
 
         return Engine();
     }
@@ -173,6 +173,6 @@ public sealed class MfluxEngineTests : IDisposable
     {
         IOptions<ServerSettings> settings = Options.Create(new ServerSettings { ProgramsFolder = _folder.Programs, ModelsFolder = _folder.Models });
 
-        return new MfluxEngine(settings, new ModelShelf(settings));
+        return new MfluxEngine(settings, new ModelStorage(settings));
     }
 }

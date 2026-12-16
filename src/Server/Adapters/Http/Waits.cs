@@ -16,10 +16,10 @@ internal static class Waits
 
         bool isNumber = double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double seconds);
 
-        return isNumber && seconds >= 0 && seconds <= ImageryLimits.MostWait.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
+        return isNumber && seconds >= 0 && seconds <= ImageryLimits.MaxWait.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
     }
 
     /// <summary>Why <paramref name="text"/> is not such a time.</summary>
     public static ImageryRefusal ProblemOf(string? text) =>
-        Refusals.Arguments($"wait is '{text}'.", $"It is seconds, from 0 to {ImageryLimits.MostWait.TotalSeconds}.");
+        Refusals.Arguments($"wait is '{text}'.", $"It is seconds, from 0 to {ImageryLimits.MaxWait.TotalSeconds}.");
 }

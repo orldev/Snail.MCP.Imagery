@@ -39,7 +39,7 @@ public sealed class KeyCheckTests : IDisposable
 
         Assert.Null(await other.Drawings.FindAsync(report.Id));
         Assert.Null(await other.Drawings.ReadPictureAsync(report.Id, 1));
-        Assert.Null(await other.Drawings.ReadPictureAsync(report.Id, 1, PictureForm.Preview));
+        Assert.Null(await other.Drawings.ReadPictureAsync(report.Id, 1, PictureVariant.Preview));
         Assert.False(await other.Drawings.TryRemoveAsync(report.Id));
         Assert.NotNull(await server.Client().Drawings.ReadPictureAsync(report.Id, 1));
     }

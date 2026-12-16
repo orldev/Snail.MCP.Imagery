@@ -20,14 +20,14 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
         await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         JsonElement parameters = await ParametersOfAsync(client, "imagery_edit");
-        string side = $"a multiple of {DrawingLimits.SideStep} from {DrawingLimits.LeastSide} to {DrawingLimits.MostSide}";
+        string side = $"a multiple of {DrawingLimits.SideStep} from {DrawingLimits.MinSide} to {DrawingLimits.MaxSide}";
 
-        Assert.Contains($"up to {DrawingLimits.MostPromptLength} characters", Said(parameters, "prompt"), StringComparison.Ordinal);
-        Assert.Contains($"1 to {DrawingLimits.MostPhotos} PNG", Said(parameters, "photos"), StringComparison.Ordinal);
-        Assert.Contains($"up to {ImageryLimits.MostPictureBytes / 1_000_000} MB and {ImageryLimits.MostPicturePixels / 1_000_000} megapixels", Said(parameters, "photos"), StringComparison.Ordinal);
+        Assert.Contains($"up to {DrawingLimits.MaxPromptLength} characters", Said(parameters, "prompt"), StringComparison.Ordinal);
+        Assert.Contains($"1 to {DrawingLimits.MaxPhotos} PNG", Said(parameters, "photos"), StringComparison.Ordinal);
+        Assert.Contains($"up to {ImageryLimits.MaxPictureBytes / 1_000_000} MB and {ImageryLimits.MaxPicturePixels / 1_000_000} megapixels", Said(parameters, "photos"), StringComparison.Ordinal);
         Assert.Contains(side, Said(parameters, "width"), StringComparison.Ordinal);
         Assert.Contains(side, Said(parameters, "height"), StringComparison.Ordinal);
-        Assert.Contains($"up to {DrawingLimits.MostSeeds}", Said(parameters, "seeds"), StringComparison.Ordinal);
+        Assert.Contains($"up to {DrawingLimits.MaxSeeds}", Said(parameters, "seeds"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -37,9 +37,9 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
 
         JsonElement parameters = await ParametersOfAsync(client, "imagery_enlarge");
 
-        Assert.Contains($"{EnlargementLimits.LeastScale} to {EnlargementLimits.MostScale}; {EnlargementLimits.LeastScale} when not given", Said(parameters, "scale"), StringComparison.Ordinal);
-        Assert.Contains($"at most {EnlargementLimits.MostPixels} pixels", Said(parameters, "scale"), StringComparison.Ordinal);
-        Assert.Contains($"up to {ImageryLimits.MostPictureBytes / 1_000_000} MB", Said(parameters, "picture"), StringComparison.Ordinal);
+        Assert.Contains($"{EnlargementLimits.MinScale} to {EnlargementLimits.MaxScale}; {EnlargementLimits.MinScale} when not given", Said(parameters, "scale"), StringComparison.Ordinal);
+        Assert.Contains($"at most {EnlargementLimits.MaxPixels} pixels", Said(parameters, "scale"), StringComparison.Ordinal);
+        Assert.Contains($"up to {ImageryLimits.MaxPictureBytes / 1_000_000} MB", Said(parameters, "picture"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
 
     [Theory]
     [InlineData("photos", 0)]
-    [InlineData("photos", DrawingLimits.MostPhotos + 1)]
+    [InlineData("photos", DrawingLimits.MaxPhotos + 1)]
     public async Task Edit_WithPhotosThatAreTooManyOrNone_IsRefusedForIt(string name, int count)
     {
         await using McpClient client = await imagery.ConnectedAsync();
@@ -108,8 +108,8 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
     [Theory]
     [InlineData("picture", "small.png")]
     [InlineData("file", "/tmp/large.jpg")]
-    [InlineData("scale", EnlargementLimits.MostScale + 1)]
-    [InlineData("scale", EnlargementLimits.LeastScale - 1)]
+    [InlineData("scale", EnlargementLimits.MaxScale + 1)]
+    [InlineData("scale", EnlargementLimits.MinScale - 1)]
     [InlineData("model", "birefnet")]
     [InlineData("wait", -1)]
     public async Task Enlarge_WithAnArgumentThatCannotBe_IsRefusedForIt(string name, object value)
@@ -121,7 +121,7 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
         Assert.Equal("arguments", refused.Type());
     }
 
-    /// <summary>Others stand in the same line: a job nobody wants has to leave the server too, not this program alone.</summary>
+    /// <summary>Others stand in the same queue: a job nobody wants has to leave the server too, not this program alone.</summary>
     [Fact]
     public async Task Cancel_OfARunningJob_StopsItAtTheServerToo()
     {

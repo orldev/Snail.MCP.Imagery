@@ -1,6 +1,6 @@
 using System.Reflection;
 using Snail.Imagery.Server.Application.Ports;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Adapters.Http;
@@ -20,7 +20,7 @@ internal static class StatusEndpoints
         }
     }
 
-    private static IResult Status(Caller caller, ILineStore store, IPictureFolders pictures, IDrawingEngine engine)
+    private static IResult Status(Caller caller, IWorkStore store, IPictureFolders pictures, IDrawingEngine engine)
     {
         ImageryStatus status = new()
         {

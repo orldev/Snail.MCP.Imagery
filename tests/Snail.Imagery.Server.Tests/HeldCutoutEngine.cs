@@ -19,11 +19,11 @@ internal sealed class HeldCutoutEngine(bool isHolding = false) : ICutoutEngine
     public ConcurrentQueue<CutoutInstructions> Stopped { get; } = [];
 
     /// <summary>What to answer instead of one silhouette.</summary>
-    public CutPieces? Instead { get; set; }
+    public CutoutResult? Instead { get; set; }
 
     public void LetGo() => _permits.Release();
 
-    public async Task<CutPieces> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken)
+    public async Task<CutoutResult> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken)
     {
         Begun.Enqueue(task);
 
@@ -41,6 +41,6 @@ internal sealed class HeldCutoutEngine(bool isHolding = false) : ICutoutEngine
 
         ServerFolder.WritePicture(Path.Combine(folder, "1.png"), 16, 16);
 
-        return Instead ?? new CutPieces([new Silhouette(1, 0.5, null)]);
+        return Instead ?? new CutoutResult([new Silhouette(1, 0.5, null)]);
     }
 }

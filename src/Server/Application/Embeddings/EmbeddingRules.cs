@@ -12,8 +12,8 @@ internal static class EmbeddingRules
     /// <summary>Why a batch of <paramref name="count"/> pictures cannot be met as it is asked for; null when it can.</summary>
     public static ImageryRefusal? ProblemOf(EmbeddingRequest request, int count)
     {
-        if (count > EmbeddingLimits.MostPictures)
-            return Refusals.Arguments($"{count} pictures are sent; the most is {EmbeddingLimits.MostPictures}.", "Send the rest as another batch.");
+        if (count > EmbeddingLimits.MaxPictures)
+            return Refusals.Arguments($"{count} pictures are sent; the most is {EmbeddingLimits.MaxPictures}.", "Send the rest as another batch.");
 
         return ProblemOf(request.Model);
     }
@@ -22,16 +22,16 @@ internal static class EmbeddingRules
     /// <remarks>One bad text refuses them all, unlike a bad picture: a client writes its texts, and a file comes to it as it is.</remarks>
     public static ImageryRefusal? ProblemOf(TextEmbeddingRequest request)
     {
-        if (request.Texts.Count is 0 or > EmbeddingLimits.MostTexts)
-            return Refusals.Arguments($"{request.Texts.Count} texts are sent; it is 1 to {EmbeddingLimits.MostTexts}.", "Send the rest as another batch.");
+        if (request.Texts.Count is 0 or > EmbeddingLimits.MaxTexts)
+            return Refusals.Arguments($"{request.Texts.Count} texts are sent; it is 1 to {EmbeddingLimits.MaxTexts}.", "Send the rest as another batch.");
 
         foreach ((int index, string text) in request.Texts.Index())
         {
             if (string.IsNullOrWhiteSpace(text))
                 return Refusals.Arguments($"Text {index + 1} is empty.", "Say in words what a picture shows.");
 
-            if (text.Length > EmbeddingLimits.MostTextLength)
-                return Refusals.Arguments($"Text {index + 1} has {text.Length} characters; the most is {EmbeddingLimits.MostTextLength}.", "Say it shorter: the model reads the first 30 to 50 words.");
+            if (text.Length > EmbeddingLimits.MaxTextLength)
+                return Refusals.Arguments($"Text {index + 1} has {text.Length} characters; the most is {EmbeddingLimits.MaxTextLength}.", "Say it shorter: the model reads the first 30 to 50 words.");
         }
 
         return ProblemOf(request.Model);

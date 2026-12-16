@@ -8,7 +8,7 @@ internal sealed class ServerSettings
     /// <summary>Name of the configuration section the settings are bound from.</summary>
     public const string SectionName = "Imagery";
 
-    /// <summary>The folder of the line, the pictures sent and those made; a leading ~ is the home folder.</summary>
+    /// <summary>The folder of the queue, the pictures sent and those made; a leading ~ is the home folder.</summary>
     public string DataFolder { get; set; } = "~/.snail-imagery";
 
     /// <summary>The folder of mflux's programs, with hf beside them.</summary>

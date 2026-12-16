@@ -12,20 +12,20 @@ namespace Snail.Imagery.Server.Extensions;
 /// <summary>The parts of the server and its addresses.</summary>
 internal static class ServerRegistration
 {
-    private const long MostBodyBytes = 128 * 1024;
+    private const long MaxBodyBytes = 128 * 1024;
 
     extension(IServiceCollection services)
     {
-        /// <summary>The line and its worker, the models and who may ask, as the settings name them.</summary>
+        /// <summary>The queue and its worker, the models and who may ask, as the settings name them.</summary>
         public IServiceCollection AddImageryServer(IConfiguration configuration)
         {
             services.AddOptions<ServerSettings>().Bind(configuration.GetSection(ServerSettings.SectionName)).ValidateOnStart();
             services.AddSingleton<IValidateOptions<ServerSettings>, ServerSettingsValidation>();
-            services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = MostBodyBytes);
+            services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = MaxBodyBytes);
 
             services.TryAddSingleton(TimeProvider.System);
-            services.AddSingleton<Changes>();
-            services.AddSingleton<MemoryRoom>();
+            services.AddSingleton<ChangeSignal>();
+            services.AddSingleton<MemoryGate>();
             services.AddSingleton<ClientKeys>();
             services.AddSingleton<IPictureFolders, PictureFolders>();
 
@@ -59,7 +59,7 @@ internal static class ServerRegistration
             app.MapEmbeddings();
             app.MapModels();
             app.MapStatus();
-            app.MapFallback(() => new Refused(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());
+            app.MapFallback(() => new HttpRefusal(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());
 
             return app;
         }

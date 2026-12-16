@@ -67,7 +67,7 @@ public sealed class SavingChaosTests : IDisposable
         string scene = Path.Combine(_root, "scene.png");
         string file = Path.Combine(_root, "cup.png");
         await File.WriteAllBytesAsync(scene, [1, 2, 3]);
-        CutoutTools tools = new(new Jobs("imagery"), new BackgroundRemover(new LocalFiles(), new BreakingServer { LostFrom = 2 }));
+        CutoutTools tools = new(new Jobs("imagery"), new CutoutJobs(new LocalFiles(), new BreakingServer { LostFrom = 2 }));
 
         CallToolResult answer = await tools.RemoveBackgroundAsync(scene, file, [new PictureBox(0, 0, 0.5, 1), new PictureBox(0.5, 0, 1, 1)]);
 
@@ -85,7 +85,7 @@ public sealed class SavingChaosTests : IDisposable
         Assert.True(answer.IsOk(), answer.Text());
     }
 
-    private static PictureTools Drawing(BreakingServer server) => new(new Jobs("imagery"), new PictureDrawer(new LocalFiles(), server));
+    private static PictureTools Drawing(BreakingServer server) => new(new Jobs("imagery"), new DrawingJobs(new LocalFiles(), server));
 
     /// <summary>An Imagery server that draws at once and is lost from a picture on.</summary>
     private sealed class BreakingServer : IImageryClient, IDrawings, ICutouts
@@ -124,7 +124,7 @@ public sealed class SavingChaosTests : IDisposable
             };
         }
 
-        public Task<byte[]?> ReadPictureAsync(Guid id, int number, PictureForm form = PictureForm.Original, CancellationToken cancellationToken = default) =>
+        public Task<byte[]?> ReadPictureAsync(Guid id, int number, PictureVariant form = PictureVariant.Original, CancellationToken cancellationToken = default) =>
             number >= LostFrom ? throw new HttpRequestException("connection reset") : Task.FromResult<byte[]?>([1, 2, 3]);
 
         public Task<bool> TryRemoveAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(true);
@@ -154,8 +154,8 @@ public sealed class SavingChaosTests : IDisposable
             return Task.FromResult(report);
         }
 
-        public Task<byte[]?> ReadSilhouetteAsync(Guid id, int number, SilhouetteForm form = SilhouetteForm.Cutout, CancellationToken cancellationToken = default) =>
-            ReadPictureAsync(id, number, PictureForm.Original, cancellationToken);
+        public Task<byte[]?> ReadSilhouetteAsync(Guid id, int number, SilhouetteVariant form = SilhouetteVariant.Cutout, CancellationToken cancellationToken = default) =>
+            ReadPictureAsync(id, number, PictureVariant.Original, cancellationToken);
 
         Task<CutoutReport> ICutouts.StartAsync(Guid id, ReadOnlyMemory<byte> picture, CutoutRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
 

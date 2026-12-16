@@ -15,7 +15,7 @@ internal static class DrawingRegistration
         public IServiceCollection AddDrawings()
         {
             services.TryAddSingleton<IDrawingEngine, MfluxEngine>();
-            services.AddKindOfWork<DrawingTask, DrawingWork>("drawing");
+            services.AddKindOfWork<DrawingTask, DrawingHandler>("drawing");
 
             return services;
         }

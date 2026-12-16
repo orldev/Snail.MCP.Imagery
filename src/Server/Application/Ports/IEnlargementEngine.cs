@@ -9,5 +9,5 @@ internal interface IEnlargementEngine
     string? Version { get; }
 
     /// <summary>Writes the larger picture into <paramref name="folder"/>; cancelling stops the program and everything it started.</summary>
-    Task<EnlargedFile> EnlargeAsync(EnlargementInstructions task, string folder, CancellationToken cancellationToken);
+    Task<EnlargementResult> EnlargeAsync(EnlargementInstructions task, string folder, CancellationToken cancellationToken);
 }

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Enlargements;
-using Snail.Imagery.Server.Application.Line;
 using Snail.Imagery.Server.Application.Ports;
+using Snail.Imagery.Server.Application.Queue;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Enlargements;
@@ -41,12 +41,12 @@ internal static class EnlargementEndpoints
         Guid id,
         Caller caller,
         HttpRequest request,
-        LineDesk desk,
+        WorkQueue queue,
         IPictureFolders pictures,
         IOptions<ServerSettings> settings,
         CancellationToken cancellationToken)
     {
-        (SentPicture<EnlargementRequest>? sent, Refused? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.EnlargementRequest, Example, cancellationToken);
+        (SentPicture<EnlargementRequest>? sent, HttpRefusal? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.EnlargementRequest, Example, cancellationToken);
 
         if (sent is null)
             return unread!.ToResult();
@@ -56,25 +56,25 @@ internal static class EnlargementEndpoints
         if (EnlargementRules.ProblemOf(enlargement) is { } problem)
             return problem.ToResult();
 
-        using TakenFiles taken = new(pictures);
-        SourcePicture? source = await taken.TakeInAsync(sent.File, cancellationToken);
+        using UploadedFiles uploaded = new(pictures);
+        SourcePicture? source = await uploaded.TakeInAsync(sent.File, cancellationToken);
 
         if ((SourcePicture.ProblemOf(source) ?? EnlargementRules.ProblemOf(source!, enlargement.Scale)) is { } unfit)
             return unfit.ToResult();
 
         KnownModel model = ModelCatalog.Find(enlargement.Model ?? settings.Value.DefaultFor(ModelPurpose.Enlarging))!;
 
-        return Answers.Of(desk.Ask(caller.Name, id, new EnlargementTask(enlargement, source!), model, taken.Paths));
+        return Answers.Of(queue.Ask(caller.Name, id, new EnlargementTask(enlargement, source!), model, uploaded.Paths));
     }
 
-    private static Task<IResult> FindAsync(Guid id, string? wait, Caller caller, LineDesk desk, CancellationToken cancellationToken) =>
-        Answers.FindAsync(id, wait, caller, desk, cancellationToken);
+    private static Task<IResult> FindAsync(Guid id, string? wait, Caller caller, WorkQueue queue, CancellationToken cancellationToken) =>
+        Answers.FindAsync(id, wait, caller, queue, cancellationToken);
 
-    private static IResult Remove(Guid id, Caller caller, LineDesk desk) => Answers.Remove(id, caller, desk);
+    private static IResult Remove(Guid id, Caller caller, WorkQueue queue) => Answers.Remove(id, caller, queue);
 
-    private static IResult ReadOriginal(Guid id, Caller caller, LineDesk desk, IPictureFolders pictures) =>
-        Answers.Read(id, Only, PictureKind.Original, caller, desk, pictures);
+    private static IResult ReadOriginal(Guid id, Caller caller, WorkQueue queue, IPictureFolders pictures) =>
+        Answers.Read(id, Only, PictureKind.Original, caller, queue, pictures);
 
-    private static IResult ReadPreview(Guid id, Caller caller, LineDesk desk, IPictureFolders pictures) =>
-        Answers.Read(id, Only, PictureKind.Preview, caller, desk, pictures);
+    private static IResult ReadPreview(Guid id, Caller caller, WorkQueue queue, IPictureFolders pictures) =>
+        Answers.Read(id, Only, PictureKind.Preview, caller, queue, pictures);
 }

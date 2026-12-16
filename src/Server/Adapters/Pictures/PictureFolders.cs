@@ -131,7 +131,7 @@ internal sealed class PictureFolders : IPictureFolders
 
     private string FileOf(Guid id, int number, PictureKind kind) => Path.Combine(FolderOf(id), kind.NameOf(number));
 
-    private IEnumerable<string> SourcesOf(Guid id) => Enumerable.Range(1, DrawingLimits.MostPhotos).Select(number => SourceOf(id, number));
+    private IEnumerable<string> SourcesOf(Guid id) => Enumerable.Range(1, DrawingLimits.MaxPhotos).Select(number => SourceOf(id, number));
 
     /// <remarks>The first has no number: that is the name an earlier server gave the only one, and its cutouts may still wait.</remarks>
     private string SourceOf(Guid id, int number) =>

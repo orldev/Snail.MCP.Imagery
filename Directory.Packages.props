@@ -6,7 +6,7 @@
     <PackageVersion Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
     <PackageVersion Include="ModelContextProtocol" Version="2.3.1" />
     <PackageVersion Include="SkiaSharp" Version="4.155.0" />
-    <PackageVersion Include="Snail.Toolkit.Imagery" Version="0.1.0-local.10" />
+    <PackageVersion Include="Snail.Toolkit.Imagery" Version="0.1.0-local.12" />
   </ItemGroup>
 
   <ItemGroup>

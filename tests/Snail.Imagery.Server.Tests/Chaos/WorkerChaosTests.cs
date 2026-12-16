@@ -6,10 +6,10 @@ using Snail.Toolkit.Imagery.Drawings;
 
 namespace Snail.Imagery.Server.Tests.Chaos;
 
-/// <summary>What one broken work does to the line everybody stands in.</summary>
+/// <summary>What one broken work does to the queue everybody stands in.</summary>
 public sealed class WorkerChaosTests : IDisposable
 {
-    private const int MostStarts = 6;
+    private const int MaxStarts = 6;
 
     private static readonly TimeSpan Enough = TimeSpan.FromSeconds(15);
 
@@ -24,8 +24,8 @@ public sealed class WorkerChaosTests : IDisposable
     }
 
     /// <summary>
-    /// Breaks the line with a work this server cannot read, such as one a newer server left before it was rolled back:
-    /// the line is read outside the guard that turns a failure into an outcome, so the whole server stops.
+    /// Breaks the queue with a work this server cannot read, such as one a newer server left before it was rolled back:
+    /// the queue is read outside the guard that turns a failure into an outcome, so the whole server stops.
     /// </summary>
     [Fact]
     public async Task Line_WithAWorkNobodyCanRead_DrawsTheNextOneWithoutARestart()
@@ -51,7 +51,7 @@ public sealed class WorkerChaosTests : IDisposable
         Assert.Equal(1, await StartsUntilDrawnAsync(() => new HeldDrawingEngine { Instead = LockedOrDrawn }));
     }
 
-    private DrawnFiles LockedOrDrawn(DrawingInstructions task)
+    private DrawingResult LockedOrDrawn(DrawingInstructions task)
     {
         string folder = Directory.EnumerateDirectories(Path.Combine(_folder.Data, "pictures")).Max(StringComparer.Ordinal)!;
 
@@ -60,14 +60,14 @@ public sealed class WorkerChaosTests : IDisposable
             string drawn = Path.Combine(_folder.Root, $"{Guid.NewGuid():N}.png");
             ServerFolder.WritePicture(drawn, task.Width, task.Height);
 
-            return new DrawnFiles([drawn]);
+            return new DrawingResult([drawn]);
         }
 
         string locked = Directory.CreateDirectory(Path.Combine(folder, "locked")).FullName;
         File.WriteAllText(Path.Combine(locked, "inner"), "");
         File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
-        return new DrawnFiles([], new ImageryRefusal("broken", null, RefusalTypes.Engine));
+        return new DrawingResult([], new ImageryRefusal("broken", null, RefusalTypes.Engine));
     }
 
     /// <summary>How many times the server is started, as launchd does after each death, until a sound drawing is drawn.</summary>
@@ -75,7 +75,7 @@ public sealed class WorkerChaosTests : IDisposable
     {
         Guid id = Guid.CreateVersion7();
 
-        for (int start = 1; start <= MostStarts; start++)
+        for (int start = 1; start <= MaxStarts; start++)
         {
             using HostedServer server = new(_folder, engine());
 

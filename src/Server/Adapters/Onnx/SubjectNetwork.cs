@@ -11,14 +11,14 @@ internal static class SubjectNetwork
     private const int Side = 1024;
 
     /// <summary>Below this its surest point is no subject, and stretching would make one out of noise.</summary>
-    private const float LeastSure = 0.5f;
+    private const float MinSure = 0.5f;
 
     private static readonly float[] Mean = [0.485f, 0.456f, 0.406f];
 
     private static readonly float[] Deviation = [0.229f, 0.224f, 0.225f];
 
     /// <summary>The subject of <paramref name="picture"/>; nothing when it shows none.</summary>
-    public static IEnumerable<FoundThing> Find(string file, SKBitmap picture)
+    public static IEnumerable<DetectedObject> Find(string file, SKBitmap picture)
     {
         SKRect whole = SKRect.Create(picture.Width, picture.Height);
         using SKBitmap shown = Masks.PartOf(picture, whole, Side, Side);
@@ -29,7 +29,7 @@ internal static class SubjectNetwork
 
         SKBitmap mask = Masks.Laid(found, picture, whole, whole);
 
-        return [new FoundThing(1, mask, Masks.CoverageOf(mask, SKRectI.Round(whole)), null)];
+        return [new DetectedObject(1, mask, Masks.CoverageOf(mask, SKRectI.Round(whole)), null)];
     }
 
     private static SKBitmap? Ask(string file, SKBitmap shown)
@@ -65,7 +65,7 @@ internal static class SubjectNetwork
         float least = TensorPrimitives.Min(sure);
         float most = TensorPrimitives.Max(sure);
 
-        if (most < LeastSure)
+        if (most < MinSure)
             return null;
 
         float range = Math.Max(most - least, float.Epsilon);

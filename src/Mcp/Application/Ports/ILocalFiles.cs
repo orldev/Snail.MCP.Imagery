@@ -23,8 +23,8 @@ public interface ILocalFiles
     /// <param name="cancellationToken">Stops the looking, which takes long in a deep folder.</param>
     Answer<IReadOnlyList<string>> Find(IReadOnlyList<string> paths, string? excluded, CancellationToken cancellationToken);
 
-    /// <summary>The stamp of <paramref name="file"/> as it stands; null when there is no such file.</summary>
-    PictureStamp? StampOf(string file);
+    /// <summary>The version of <paramref name="file"/> as it stands; null when there is no such file.</summary>
+    FileVersion? VersionOf(string file);
 
     /// <summary>The bytes of a picture, or why it cannot be read.</summary>
     Task<Answer<ReadOnlyMemory<byte>>> ReadAsync(string picture, CancellationToken cancellationToken);

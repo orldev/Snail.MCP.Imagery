@@ -6,7 +6,7 @@ using Snail.Toolkit.Imagery;
 namespace Snail.Imagery.Server.Tests;
 
 /// <summary>Weights that arrive at once, or when the test lets them.</summary>
-internal sealed class HeldWeights(ServerFolder folder, bool isHolding = false) : IWeightSource
+internal sealed class HeldWeights(ServerFolder folder, bool isHolding = false) : IModelSource
 {
     private readonly SemaphoreSlim _permits = new(0);
 

@@ -10,9 +10,9 @@ namespace Snail.MCP.Imagery.Tools;
 /// <summary>Comparing pictures of this machine with each other and with words, by the vectors the Imagery server makes of them.</summary>
 /// <param name="jobs">The jobs of this server.</param>
 /// <param name="search">What finds pictures.</param>
-/// <param name="keeper">What saves vectors.</param>
+/// <param name="embeddings">What saves vectors.</param>
 [McpServerToolType]
-public sealed class EmbeddingTools(Jobs jobs, PictureSearch search, VectorKeeper keeper)
+public sealed class EmbeddingTools(Jobs jobs, SearchJobs search, EmbeddingJobs embeddings)
 {
     /// <summary>Finds the pictures words describe, or those like another picture, as a job.</summary>
     [McpServerTool(Name = "imagery_search", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -25,13 +25,13 @@ public sealed class EmbeddingTools(Jobs jobs, PictureSearch search, VectorKeeper
         [Description(ToolDescriptions.EmbeddingModel)] string? model = null,
         [Description(ToolDescriptions.Wait)] int wait = 60,
         CancellationToken cancellationToken = default) =>
-        await jobs.AnswerAsync(JobKinds.Search, search.Of(new SearchOrder(pictures)
+        await jobs.AnswerAsync(JobKinds.Search, search.Of(new SearchParameters(pictures)
         {
             Words = words,
             Like = like,
             Most = most,
             Model = model
-        }), ImageryToolJson.Default.FoundPictures, wait, cancellationToken);
+        }), ImageryToolJson.Default.SearchResult, wait, cancellationToken);
 
     /// <summary>Turns pictures and texts into vectors and saves them in one file, as a job.</summary>
     [McpServerTool(Name = "imagery_embed", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -43,10 +43,10 @@ public sealed class EmbeddingTools(Jobs jobs, PictureSearch search, VectorKeeper
         [Description(ToolDescriptions.EmbeddingModel)] string? model = null,
         [Description(ToolDescriptions.Wait)] int wait = 60,
         CancellationToken cancellationToken = default) =>
-        await jobs.AnswerAsync(JobKinds.Embed, keeper.Of(new VectorOrder(file)
+        await jobs.AnswerAsync(JobKinds.Embed, embeddings.Of(new EmbeddingParameters(file)
         {
             Pictures = pictures ?? [],
             Texts = texts ?? [],
             Model = model
-        }), ImageryToolJson.Default.SavedVectors, wait, cancellationToken);
+        }), ImageryToolJson.Default.EmbeddingResult, wait, cancellationToken);
 }

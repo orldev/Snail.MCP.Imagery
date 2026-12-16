@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 
 namespace Snail.Imagery.Server.Adapters.Sqlite;
 
-/// <summary>The tasks of the line as JSON that begins with the word of their kind.</summary>
+/// <summary>The tasks of the queue as JSON that begins with the word of their kind.</summary>
 /// <remarks>So a new kind of work needs no column of its own, and no change here: it brings its <see cref="TaskName"/>.</remarks>
 internal sealed class TaskJson(IEnumerable<TaskName> names)
 {

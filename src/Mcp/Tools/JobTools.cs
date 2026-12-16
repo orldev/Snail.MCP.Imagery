@@ -7,9 +7,9 @@ using Snail.Sdk.Mcp.Hosting.Answers;
 namespace Snail.MCP.Imagery.Tools;
 
 /// <summary>Stopping the jobs of this server.</summary>
-/// <param name="stopper">What stops them.</param>
+/// <param name="cancellation">What stops them.</param>
 [McpServerToolType]
-public sealed class JobTools(JobStopper stopper)
+public sealed class JobTools(JobCancellation cancellation)
 {
     /// <summary>Stops a running job and the work it has at the Imagery server.</summary>
     [McpServerTool(Name = "imagery_cancel", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
@@ -17,5 +17,5 @@ public sealed class JobTools(JobStopper stopper)
     public async Task<CallToolResult> CancelAsync(
         [Description(ToolDescriptions.CancelledJob)] string job,
         CancellationToken cancellationToken = default) =>
-        ToolAnswer.From(await stopper.StopAsync(job, cancellationToken), ImageryToolJson.Default.StoppedJob);
+        ToolAnswer.From(await cancellation.StopAsync(job, cancellationToken), ImageryToolJson.Default.StoppedJob);
 }

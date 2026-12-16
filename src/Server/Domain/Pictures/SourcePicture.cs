@@ -16,11 +16,11 @@ internal sealed record SourcePicture(int Width, int Height, string Hash)
         if (picture is null)
             return Refusals.Arguments($"{name} cannot be read.", "Send a whole PNG, JPEG or WebP file.");
 
-        if (Math.Min(picture.Width, picture.Height) < ImageryLimits.LeastPictureSide)
-            return Refusals.Arguments($"{name} is {picture.Width}x{picture.Height}; a side is at least {ImageryLimits.LeastPictureSide} pixels.");
+        if (Math.Min(picture.Width, picture.Height) < ImageryLimits.MinPictureSide)
+            return Refusals.Arguments($"{name} is {picture.Width}x{picture.Height}; a side is at least {ImageryLimits.MinPictureSide} pixels.");
 
-        return (long)picture.Width * picture.Height > ImageryLimits.MostPicturePixels
-            ? Refusals.Arguments($"{name} is {picture.Width}x{picture.Height}; the most is {ImageryLimits.MostPicturePixels} pixels.", "Send a smaller one.")
+        return (long)picture.Width * picture.Height > ImageryLimits.MaxPicturePixels
+            ? Refusals.Arguments($"{name} is {picture.Width}x{picture.Height}; the most is {ImageryLimits.MaxPicturePixels} pixels.", "Send a smaller one.")
             : null;
     }
 }

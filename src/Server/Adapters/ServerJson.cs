@@ -3,7 +3,7 @@ using Snail.Imagery.Server.Domain.Cutouts;
 using Snail.Imagery.Server.Domain.Drawings;
 using Snail.Imagery.Server.Domain.Embeddings;
 using Snail.Imagery.Server.Domain.Enlargements;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
@@ -33,13 +33,13 @@ namespace Snail.Imagery.Server.Adapters;
 [JsonSerializable(typeof(DrawingTask))]
 [JsonSerializable(typeof(CutoutTask))]
 [JsonSerializable(typeof(EnlargementTask))]
-[JsonSerializable(typeof(WorkOutcome))]
+[JsonSerializable(typeof(WorkResult))]
 [JsonSerializable(typeof(CutoutInstructions))]
 [JsonSerializable(typeof(IReadOnlyList<Silhouette>))]
 [JsonSerializable(typeof(EmbeddingRequest))]
 [JsonSerializable(typeof(TextEmbeddingRequest))]
 [JsonSerializable(typeof(EmbeddingReport))]
 [JsonSerializable(typeof(EmbeddingInstructions))]
-[JsonSerializable(typeof(TextInstructions))]
+[JsonSerializable(typeof(TextEmbeddingInstructions))]
 [JsonSerializable(typeof(IReadOnlyList<Embedding>))]
 internal sealed partial class ServerJson : JsonSerializerContext;

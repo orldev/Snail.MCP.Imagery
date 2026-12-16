@@ -45,7 +45,7 @@ internal static class ModelCatalog
             Repository = "Qwen/Qwen-Image-Edit-2511",
             Revision = "6f3ccc0b56e431dc6a0c2b2039706d7d26f22cb9",
             Files = Diffusers,
-            Adapter = new WeightPart(
+            Adapter = new RepositoryFiles(
                 "lightx2v/Qwen-Image-Edit-2511-Lightning",
                 "107d238d68b8387e32843d0b4a2e24ceb0d3ad86",
                 ["Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"]),

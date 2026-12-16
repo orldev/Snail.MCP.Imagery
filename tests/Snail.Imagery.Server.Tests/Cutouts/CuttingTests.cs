@@ -24,8 +24,8 @@ public sealed class CuttingTests : IDisposable
 
         CutoutReport report = await client.Cutouts.CutOutAsync(Scene(Left), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
         using SKBitmap cutout = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1));
-        using SKBitmap mask = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
-        using SKBitmap preview = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Preview));
+        using SKBitmap mask = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteVariant.Mask));
+        using SKBitmap preview = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteVariant.Preview));
 
         Assert.Null(report.Failure);
         Assert.StartsWith("ONNX Runtime 1.", report.Engine, StringComparison.Ordinal);
@@ -46,8 +46,8 @@ public sealed class CuttingTests : IDisposable
         CutoutRequest request = new() { Boxes = [new(0.58, 0.36, 0.92, 0.84), new(0.4, 0.8, 0.5, 0.95), new(0.09, 0.18, 0.31, 0.62)] };
 
         CutoutReport report = await client.Cutouts.CutOutAsync(Scene(Left, Right), request);
-        using SKBitmap right = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
-        using SKBitmap left = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 3, SilhouetteForm.Mask));
+        using SKBitmap right = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteVariant.Mask));
+        using SKBitmap left = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 3, SilhouetteVariant.Mask));
 
         Assert.Null(report.Failure);
         Assert.Equal([1, 3], report.Silhouettes.Select(silhouette => silhouette.Number));

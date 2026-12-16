@@ -15,37 +15,37 @@ public sealed class StoreChaosTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
-    /// <summary>Breaks the line wherever its worker and its sweeper touch the store: each of them stopped the whole server.</summary>
+    /// <summary>Breaks the queue wherever its worker and what clears away the expired touch the store: each of them stopped the whole server.</summary>
     [Theory]
-    [InlineData(nameof(ILineStore.TakeNext))]
-    [InlineData(nameof(ILineStore.Finish))]
-    [InlineData(nameof(ILineStore.CountInterrupted))]
-    [InlineData(nameof(ILineStore.Expired))]
-    [InlineData(nameof(IModelBook.RecordUse))]
+    [InlineData(nameof(IWorkStore.TakeNext))]
+    [InlineData(nameof(IWorkStore.Finish))]
+    [InlineData(nameof(IWorkStore.CountInterrupted))]
+    [InlineData(nameof(IWorkStore.Expired))]
+    [InlineData(nameof(IModelUsageStore.RecordUse))]
     public async Task Line_WhenTheDiskIsFullForAMoment_DrawsWithoutARestart(string sick)
     {
-        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Store = store => new SickStore(store, sick) };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Store = store => new FailingStore(store, sick) };
 
         DrawingReport drawn = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
-        await Eventually.TrueAsync(() => server.Part<SickStore>().IsWell);
+        await Eventually.TrueAsync(() => server.Part<FailingStore>().IsWell);
 
         Assert.Equal(DrawingState.Drawn, drawn.State);
         Assert.False(server.Part<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested);
     }
 
-    /// <summary>Breaks the installer, which shares the process with the line.</summary>
+    /// <summary>Breaks the installer, which shares the process with the queue.</summary>
     [Theory]
-    [InlineData(nameof(IModelBook.Installations))]
-    [InlineData(nameof(IModelBook.RemoveInstallation))]
+    [InlineData(nameof(IModelUsageStore.Installations))]
+    [InlineData(nameof(IModelUsageStore.RemoveInstallation))]
     public async Task Installer_WhenTheDiskIsFullForAMoment_InstallsWithoutARestart(string sick)
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine())
         {
-            Store = store => new SickStore(store, sick),
+            Store = store => new FailingStore(store, sick),
             Weights = new HeldWeights(_folder)
         };
         ImageryClient client = server.Client();
-        await Eventually.TrueAsync(() => sick != nameof(IModelBook.Installations) || server.Part<SickStore>().IsWell);
+        await Eventually.TrueAsync(() => sick != nameof(IModelUsageStore.Installations) || server.Part<FailingStore>().IsWell);
 
         ImageryModel installed = await client.Models.InstallAsync(Wanted);
 
@@ -53,13 +53,13 @@ public sealed class StoreChaosTests : IDisposable
         Assert.False(server.Part<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested);
     }
 
-    /// <summary>Breaks a removal once the model is off the shelf: it could be neither used, installed nor removed until a restart.</summary>
+    /// <summary>Breaks a removal once the model is withdrawn: it could be neither used, installed nor removed until a restart.</summary>
     [Fact]
     public async Task TryRemoveModel_WhenTheBookFails_LeavesTheModelToBeUsedAndRemoved()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine())
         {
-            Store = store => new SickStore(store, nameof(IModelBook.RemoveInstallation)),
+            Store = store => new FailingStore(store, nameof(IModelUsageStore.RemoveInstallation)),
             Weights = new HeldWeights(_folder)
         };
         ImageryClient client = server.Client();

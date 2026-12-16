@@ -50,14 +50,14 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
 
         IList<McpClientTool> listed = await client.ListToolsAsync();
         JsonElement parameters = listed.Single(tool => tool.Name == "imagery_generate").ProtocolTool.InputSchema.GetProperty("properties");
-        string side = $"a multiple of {DrawingLimits.SideStep} from {DrawingLimits.LeastSide} to {DrawingLimits.MostSide}; {DrawingLimits.UsualSide} when not given";
+        string side = $"a multiple of {DrawingLimits.SideStep} from {DrawingLimits.MinSide} to {DrawingLimits.MaxSide}; {DrawingLimits.DefaultSide} when not given";
 
-        Assert.Contains($"up to {DrawingLimits.MostPromptLength} characters", Said(parameters, "prompt"), StringComparison.Ordinal);
+        Assert.Contains($"up to {DrawingLimits.MaxPromptLength} characters", Said(parameters, "prompt"), StringComparison.Ordinal);
         Assert.Contains(side, Said(parameters, "width"), StringComparison.Ordinal);
         Assert.Contains(side, Said(parameters, "height"), StringComparison.Ordinal);
-        Assert.Contains($"1 to {DrawingLimits.MostSeeds}", Said(parameters, "count"), StringComparison.Ordinal);
-        Assert.Contains($"up to {DrawingLimits.MostSeeds}", Said(parameters, "seeds"), StringComparison.Ordinal);
-        Assert.Contains($"1 to {DrawingLimits.MostSteps}", Said(parameters, "steps"), StringComparison.Ordinal);
+        Assert.Contains($"1 to {DrawingLimits.MaxSeeds}", Said(parameters, "count"), StringComparison.Ordinal);
+        Assert.Contains($"up to {DrawingLimits.MaxSeeds}", Said(parameters, "seeds"), StringComparison.Ordinal);
+        Assert.Contains($"1 to {DrawingLimits.MaxSteps}", Said(parameters, "steps"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
         IList<McpClientTool> listed = await client.ListToolsAsync();
         JsonElement parameters = listed.Single(tool => tool.Name == "imagery_remove_background").ProtocolTool.InputSchema.GetProperty("properties");
 
-        Assert.Contains($"up to {ImageryLimits.MostPictureBytes / 1_000_000} MB and {ImageryLimits.MostPicturePixels / 1_000_000} megapixels", Said(parameters, "picture"), StringComparison.Ordinal);
-        Assert.Contains($"up to {CutoutLimits.MostBoxes},", Said(parameters, "boxes"), StringComparison.Ordinal);
+        Assert.Contains($"up to {ImageryLimits.MaxPictureBytes / 1_000_000} MB and {ImageryLimits.MaxPicturePixels / 1_000_000} megapixels", Said(parameters, "picture"), StringComparison.Ordinal);
+        Assert.Contains($"up to {CutoutLimits.MaxBoxes},", Said(parameters, "boxes"), StringComparison.Ordinal);
     }
 
     [Fact]

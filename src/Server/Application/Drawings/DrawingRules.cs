@@ -15,8 +15,8 @@ internal static class DrawingRules
         if (string.IsNullOrWhiteSpace(request.Prompt))
             return Refusals.Arguments("prompt is empty.", "Say in words what to draw.");
 
-        if (request.Prompt.Length > DrawingLimits.MostPromptLength)
-            return Refusals.Arguments($"prompt is {request.Prompt.Length} characters long; the most is {DrawingLimits.MostPromptLength}.");
+        if (request.Prompt.Length > DrawingLimits.MaxPromptLength)
+            return Refusals.Arguments($"prompt is {request.Prompt.Length} characters long; the most is {DrawingLimits.MaxPromptLength}.");
 
         if (request.Model is { } model && ModelCatalog.Find(model, purpose) is null)
             return Refusals.Arguments(
@@ -26,16 +26,16 @@ internal static class DrawingRules
         if (!Enum.IsDefined(request.Urgency))
             return Refusals.Arguments("urgency is unknown.", "It is low, normal or high.");
 
-        if (request.Steps is < 1 or > DrawingLimits.MostSteps)
-            return Refusals.Arguments($"steps is {request.Steps}; it is from 1 to {DrawingLimits.MostSteps}.");
+        if (request.Steps is < 1 or > DrawingLimits.MaxSteps)
+            return Refusals.Arguments($"steps is {request.Steps}; it is from 1 to {DrawingLimits.MaxSteps}.");
 
         return ProblemOfSide("width", request.Width) ?? ProblemOfSide("height", request.Height) ?? ProblemOfSeeds(request.Seeds);
     }
 
     private static ImageryRefusal? ProblemOfSide(string name, int? side) =>
-        side is null or >= DrawingLimits.LeastSide and <= DrawingLimits.MostSide && (side ?? 0) % DrawingLimits.SideStep == 0
+        side is null or >= DrawingLimits.MinSide and <= DrawingLimits.MaxSide && (side ?? 0) % DrawingLimits.SideStep == 0
             ? null
-            : Refusals.Arguments($"{name} is {side}; it is a multiple of {DrawingLimits.SideStep} from {DrawingLimits.LeastSide} to {DrawingLimits.MostSide}.");
+            : Refusals.Arguments($"{name} is {side}; it is a multiple of {DrawingLimits.SideStep} from {DrawingLimits.MinSide} to {DrawingLimits.MaxSide}.");
 
     /// <remarks>Null is checked although the type says there is none: the generated JSON lets an explicit null through a set property.</remarks>
     private static ImageryRefusal? ProblemOfSeeds(IReadOnlyList<int>? seeds)
@@ -43,8 +43,8 @@ internal static class DrawingRules
         if (seeds is null)
             return Refusals.Arguments("seeds is null.", "Send a list of seeds, or leave it out.");
 
-        if (seeds.Count > DrawingLimits.MostSeeds)
-            return Refusals.Arguments($"{seeds.Count} seeds are asked for; the most is {DrawingLimits.MostSeeds}.", "Ask for the rest as another drawing.");
+        if (seeds.Count > DrawingLimits.MaxSeeds)
+            return Refusals.Arguments($"{seeds.Count} seeds are asked for; the most is {DrawingLimits.MaxSeeds}.", "Ask for the rest as another drawing.");
 
         if (seeds.Any(seed => seed < 0))
             return Refusals.Arguments("A seed is negative.", "Seeds are 0 or more.");

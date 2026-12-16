@@ -20,8 +20,8 @@ public sealed class LocalFiles : ILocalFiles
 
         long bytes = new FileInfo(picture).Length;
 
-        return bytes > ImageryLimits.MostPictureBytes
-            ? Refusals.Arguments($"The picture '{picture}' takes {bytes} bytes; the most is {ImageryLimits.MostPictureBytes}.", "Save it smaller or as a JPEG and send that.")
+        return bytes > ImageryLimits.MaxPictureBytes
+            ? Refusals.Arguments($"The picture '{picture}' takes {bytes} bytes; the most is {ImageryLimits.MaxPictureBytes}.", "Save it smaller or as a JPEG and send that.")
             : null;
     }
 
@@ -52,11 +52,11 @@ public sealed class LocalFiles : ILocalFiles
         PictureSet.Of(paths, excluded, cancellationToken);
 
     /// <inheritdoc/>
-    public PictureStamp? StampOf(string file)
+    public FileVersion? VersionOf(string file)
     {
         FileInfo found = new(file);
 
-        return found.Exists ? new PictureStamp(found.Length, found.LastWriteTimeUtc) : null;
+        return found.Exists ? new FileVersion(found.Length, found.LastWriteTimeUtc) : null;
     }
 
     /// <inheritdoc/>

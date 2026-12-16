@@ -13,11 +13,11 @@ namespace Snail.MCP.Imagery.Tools;
 
 /// <summary>The generated JSON of what the tools take and give: a native build looks nothing up at run time.</summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(Generated))]
-[JsonSerializable(typeof(BackgroundRemoval))]
-[JsonSerializable(typeof(EnlargedPicture))]
-[JsonSerializable(typeof(FoundPictures))]
-[JsonSerializable(typeof(SavedVectors))]
+[JsonSerializable(typeof(DrawingResult))]
+[JsonSerializable(typeof(CutoutResult))]
+[JsonSerializable(typeof(EnlargementResult))]
+[JsonSerializable(typeof(SearchResult))]
+[JsonSerializable(typeof(EmbeddingResult))]
 [JsonSerializable(typeof(StoppedJob))]
 [JsonSerializable(typeof(ModelList))]
 [JsonSerializable(typeof(ImageryModel))]

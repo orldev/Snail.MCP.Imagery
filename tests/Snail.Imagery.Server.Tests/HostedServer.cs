@@ -27,7 +27,7 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
     }
 
     /// <summary>What brings the weights; the test's own, or hf in the folder's programs when null.</summary>
-    public IWeightSource? Weights { get; init; }
+    public IModelSource? Weights { get; init; }
 
     /// <summary>What cuts; the real one over the folder's networks when null.</summary>
     public ICutoutEngine? CutoutEngine { get; init; }
@@ -41,8 +41,8 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
     /// <summary>The clock of the server; the one of the system when null.</summary>
     public TimeProvider? Time { get; init; }
 
-    /// <summary>What keeps the line and the book of models, made over the real store; the real one alone when null.</summary>
-    public Func<LineStore, SickStore>? Store { get; init; }
+    /// <summary>What keeps the queue and the usage of models, made over the real store; the real one alone when null.</summary>
+    public Func<WorkStore, FailingStore>? Store { get; init; }
 
     public T Part<T>() where T : notnull => Services.GetRequiredService<T>();
 
@@ -82,9 +82,9 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
         if (Store is not null)
         {
             builder.ConfigureServices(services => services
-                .AddSingleton(provider => Store(provider.GetRequiredService<LineStore>()))
-                .AddSingleton<ILineStore>(provider => provider.GetRequiredService<SickStore>())
-                .AddSingleton<IModelBook>(provider => provider.GetRequiredService<SickStore>()));
+                .AddSingleton(provider => Store(provider.GetRequiredService<WorkStore>()))
+                .AddSingleton<IWorkStore>(provider => provider.GetRequiredService<FailingStore>())
+                .AddSingleton<IModelUsageStore>(provider => provider.GetRequiredService<FailingStore>()));
         }
     }
 

@@ -2,7 +2,7 @@ using System.Net;
 using SkiaSharp;
 using Snail.Imagery.Server.Adapters.Sqlite;
 using Snail.Imagery.Server.Domain.Enlargements;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Enlargements;
 using Snail.Toolkit.Imagery.Models;
@@ -38,7 +38,7 @@ public sealed class EnlargementFlowTests : IDisposable
         Assert.Equal((EnlargementState.Enlarged, 192, 144, "held 1.0"), (report.State, report.Width, report.Height, report.Engine));
         Assert.Equal((ServerFolder.SeedVr.Name, ServerFolder.SeedVr.Revision), (report.Model, report.Revision));
         Assert.Equal((192, 144, 144), (picture.Width, picture.Height, enlarger.Begun.Single().ShortSide));
-        Assert.NotNull(await client.Enlargements.ReadPictureAsync(report.Id, PictureForm.Preview));
+        Assert.NotNull(await client.Enlargements.ReadPictureAsync(report.Id, PictureVariant.Preview));
         Assert.Equal(["1.jpg", "1.png"], Directory.GetFiles(Path.Combine(_folder.Data, "pictures", report.Id.ToString("D"))).Select(Path.GetFileName).Order());
         Assert.Empty(FilesIn("sources"));
         Assert.Empty(FilesIn("arrivals"));
@@ -68,7 +68,7 @@ public sealed class EnlargementFlowTests : IDisposable
         Guid id = Guid.CreateVersion7();
 
         await client.Enlargements.StartAsync(id, _picture, new EnlargementRequest());
-        await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => server.Part<WorkStore>().CountIn(WorkState.Done) == 1);
         EnlargementReport again = await client.Enlargements.StartAsync(id, _picture, new EnlargementRequest());
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Enlargements.StartAsync(id, _picture, new EnlargementRequest { Scale = 4 }));
 
@@ -108,7 +108,7 @@ public sealed class EnlargementFlowTests : IDisposable
         Assert.Empty(FilesIn("sources"));
     }
 
-    /// <summary>The picture waits on the disk with the line, so a new start has something to make larger.</summary>
+    /// <summary>The picture waits on the disk with the queue, so a new start has something to make larger.</summary>
     [Fact]
     public async Task Restart_InTheMiddleOfAnEnlargement_DoesItAgain()
     {
@@ -123,7 +123,7 @@ public sealed class EnlargementFlowTests : IDisposable
 
         await using HostedServer second = ServerWith(new HeldEnlargementEngine());
         second.Client();
-        await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => second.Part<WorkStore>().CountIn(WorkState.Done) == 1);
         EnlargementReport report = (await second.Client().Enlargements.FindAsync(id))!;
 
         Assert.Equal((EnlargementState.Enlarged, 256), (report.State, report.Width));
@@ -132,7 +132,7 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_WhenTheModelFails_AnswersWithTheReason()
     {
-        HeldEnlargementEngine enlarger = new() { Instead = new EnlargedFile(null, new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        HeldEnlargementEngine enlarger = new() { Instead = new EnlargementResult(null, new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
         await using HostedServer server = ServerWith(enlarger);
 
         EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
@@ -145,7 +145,7 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_WhenTheModelWritesNothing_SaysSo()
     {
-        HeldEnlargementEngine enlarger = new() { Instead = new EnlargedFile("/nowhere/larger.png") };
+        HeldEnlargementEngine enlarger = new() { Instead = new EnlargementResult("/nowhere/larger.png") };
         await using HostedServer server = ServerWith(enlarger);
 
         EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);

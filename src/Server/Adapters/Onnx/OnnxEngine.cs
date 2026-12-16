@@ -24,32 +24,32 @@ internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
     public string Version { get; } = $"ONNX Runtime {typeof(InferenceSession).Assembly.GetName().Version?.ToString(3)}";
 
     /// <inheritdoc/>
-    public async Task<CutPieces> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken)
+    public async Task<CutoutResult> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken)
     {
-        string told = CuttingProgram.TaskIn(folder);
+        string told = CutoutProgram.TaskIn(folder);
         await File.WriteAllBytesAsync(told, JsonSerializer.SerializeToUtf8Bytes(task, ServerJson.Default.CutoutInstructions), cancellationToken);
-        ProgramEnd end = await RunAsync(CuttingProgram.Command, folder, cancellationToken);
+        ProgramEnd end = await RunAsync(CutoutProgram.Command, folder, cancellationToken);
 
         File.Delete(told);
 
         if (end.ExitCode != 0)
-            return new CutPieces([], new ImageryRefusal($"Cutting ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
+            return new CutoutResult([], new ImageryRefusal($"Cutting ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
 
-        await using FileStream said = File.OpenRead(CuttingProgram.SilhouettesIn(folder));
+        await using FileStream said = File.OpenRead(CutoutProgram.SilhouettesIn(folder));
         IReadOnlyList<Silhouette> silhouettes = (await JsonSerializer.DeserializeAsync(said, ServerJson.Default.IReadOnlyListSilhouette, cancellationToken))!;
 
-        return new CutPieces(silhouettes);
+        return new CutoutResult(silhouettes);
     }
 
     /// <inheritdoc/>
-    public Task<EmbeddedBatch> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken) =>
+    public Task<EmbeddingResult> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken) =>
         EmbedAsync(EmbeddingProgram.Command, task, ServerJson.Default.EmbeddingInstructions, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<EmbeddedBatch> EmbedTextAsync(TextInstructions task, CancellationToken cancellationToken) =>
-        EmbedAsync(EmbeddingProgram.TextCommand, task, ServerJson.Default.TextInstructions, cancellationToken);
+    public Task<EmbeddingResult> EmbedTextAsync(TextEmbeddingInstructions task, CancellationToken cancellationToken) =>
+        EmbedAsync(EmbeddingProgram.TextCommand, task, ServerJson.Default.TextEmbeddingInstructions, cancellationToken);
 
-    private static async Task<EmbeddedBatch> EmbedAsync<TTask>(string command, TTask task, JsonTypeInfo<TTask> shape, CancellationToken cancellationToken)
+    private static async Task<EmbeddingResult> EmbedAsync<TTask>(string command, TTask task, JsonTypeInfo<TTask> shape, CancellationToken cancellationToken)
     {
         DirectoryInfo folder = Directory.CreateTempSubdirectory("imagery-embeddings-");
 
@@ -59,12 +59,12 @@ internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
             ProgramEnd end = await RunAsync(command, folder.FullName, cancellationToken);
 
             if (end.ExitCode != 0)
-                return new EmbeddedBatch([], new ImageryRefusal($"Making the vectors ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
+                return new EmbeddingResult([], new ImageryRefusal($"Making the vectors ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
 
             await using FileStream said = File.OpenRead(EmbeddingProgram.EmbeddingsIn(folder.FullName));
             IReadOnlyList<Embedding> embeddings = (await JsonSerializer.DeserializeAsync(said, ServerJson.Default.IReadOnlyListEmbedding, cancellationToken))!;
 
-            return new EmbeddedBatch(embeddings);
+            return new EmbeddingResult(embeddings);
         }
         finally
         {

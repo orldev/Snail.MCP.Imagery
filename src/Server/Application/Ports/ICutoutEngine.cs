@@ -9,5 +9,5 @@ internal interface ICutoutEngine
     string Version { get; }
 
     /// <summary>Writes the files of every silhouette into <paramref name="folder"/>; cancelling stops the program.</summary>
-    Task<CutPieces> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken);
+    Task<CutoutResult> CutAsync(CutoutInstructions task, string folder, CancellationToken cancellationToken);
 }

@@ -1,9 +1,9 @@
 using System.Net;
 using SkiaSharp;
 using Snail.Imagery.Server.Adapters.Sqlite;
-using Snail.Imagery.Server.Application.Line;
+using Snail.Imagery.Server.Application.Queue;
 using Snail.Imagery.Server.Domain.Cutouts;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
@@ -66,7 +66,7 @@ public sealed class CutoutFlowTests : IDisposable
         Guid id = Guid.CreateVersion7();
 
         await server.Client().Cutouts.StartAsync(id, _picture, Lite);
-        await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => server.Part<WorkStore>().CountIn(WorkState.Done) == 1);
         CutoutReport again = await server.Client().Cutouts.StartAsync(id, _picture, Lite);
 
         Assert.Equal(CutoutState.Cut, again.State);
@@ -87,7 +87,7 @@ public sealed class CutoutFlowTests : IDisposable
         Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
     }
 
-    /// <summary>One line for both kinds: a cutout waits for the drawing before it.</summary>
+    /// <summary>One queue for both kinds: a cutout waits for the drawing before it.</summary>
     [Fact]
     public async Task Line_WithADrawingInIt_CutsAfterIt()
     {
@@ -102,7 +102,7 @@ public sealed class CutoutFlowTests : IDisposable
         CutoutReport waiting = await client.Cutouts.StartAsync(id, _picture, Lite);
         bool wasBegun = !cutter.Begun.IsEmpty;
         engine.LetGo();
-        await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 2);
+        await Eventually.TrueAsync(() => server.Part<WorkStore>().CountIn(WorkState.Done) == 2);
 
         Assert.Equal((CutoutState.Waiting, 1, false), (waiting.State, waiting.Ahead, wasBegun));
         Assert.Equal(CutoutState.Cut, (await client.Cutouts.FindAsync(id))!.State);
@@ -136,7 +136,7 @@ public sealed class CutoutFlowTests : IDisposable
         Assert.Empty(FilesIn("sources"));
     }
 
-    /// <summary>The picture waits on the disk with the line, so a new start has something to cut.</summary>
+    /// <summary>The picture waits on the disk with the queue, so a new start has something to cut.</summary>
     [Fact]
     public async Task Restart_InTheMiddleOfACutout_CutsItAgain()
     {
@@ -151,7 +151,7 @@ public sealed class CutoutFlowTests : IDisposable
 
         await using HostedServer second = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
         second.Client();
-        await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
+        await Eventually.TrueAsync(() => second.Part<WorkStore>().CountIn(WorkState.Done) == 1);
 
         Assert.Equal(CutoutState.Cut, (await second.Client().Cutouts.FindAsync(id))!.State);
     }
@@ -159,7 +159,7 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task CutOut_WhenTheCutterFails_AnswersWithTheReason()
     {
-        HeldCutoutEngine cutter = new() { Instead = new CutPieces([], new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        HeldCutoutEngine cutter = new() { Instead = new CutoutResult([], new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
         CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, Lite);
@@ -181,7 +181,7 @@ public sealed class CutoutFlowTests : IDisposable
             await File.WriteAllTextAsync(file, "x");
 
         File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-2));
-        server.Part<LineDesk>().RemoveExpired();
+        server.Part<WorkQueue>().RemoveExpired();
 
         Assert.Equal((false, false, true), (File.Exists(stray), File.Exists(old), File.Exists(arriving)));
     }

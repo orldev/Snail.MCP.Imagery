@@ -13,8 +13,8 @@ internal static class EnlargementRules
     /// <summary>Why <paramref name="request"/> cannot be met as it is written; null when it can.</summary>
     public static ImageryRefusal? ProblemOf(EnlargementRequest request)
     {
-        if (request.Scale is < EnlargementLimits.LeastScale or > EnlargementLimits.MostScale)
-            return Refusals.Arguments($"scale is {request.Scale}; it is from {EnlargementLimits.LeastScale} to {EnlargementLimits.MostScale}.");
+        if (request.Scale is < EnlargementLimits.MinScale or > EnlargementLimits.MaxScale)
+            return Refusals.Arguments($"scale is {request.Scale}; it is from {EnlargementLimits.MinScale} to {EnlargementLimits.MaxScale}.");
 
         if (!Enum.IsDefined(request.Urgency))
             return Refusals.Arguments("urgency is unknown.", "It is low, normal or high.");
@@ -30,8 +30,8 @@ internal static class EnlargementRules
         long width = (long)source.Width * scale;
         long height = (long)source.Height * scale;
 
-        return width * height > EnlargementLimits.MostPixels
-            ? Refusals.Arguments($"The picture would become {width}x{height}; the most is {EnlargementLimits.MostPixels} pixels.", "Ask for a smaller scale, or send a smaller picture.")
+        return width * height > EnlargementLimits.MaxPixels
+            ? Refusals.Arguments($"The picture would become {width}x{height}; the most is {EnlargementLimits.MaxPixels} pixels.", "Ask for a smaller scale, or send a smaller picture.")
             : null;
     }
 }

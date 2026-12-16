@@ -8,30 +8,30 @@ namespace Snail.Imagery.Server.Adapters.Http;
 internal static class SentTexts
 {
     /// <summary>The largest body: the most texts of the greatest length, every character written as \uXXXX, and room around them.</summary>
-    private const long MostBytes = (EmbeddingLimits.MostTexts * EmbeddingLimits.MostTextLength * 6) + (64 * 1024);
+    private const long MaxBytes = (EmbeddingLimits.MaxTexts * EmbeddingLimits.MaxTextLength * 6) + (64 * 1024);
 
     private const string HowToSend = """Send JSON such as {"texts": ["a red dress"]}, or multipart/form-data with a file 'picture' for each picture.""";
 
     /// <summary>Reads the body as JSON.</summary>
     /// <remarks>The limit is lowered here: the address takes pictures too, and JSON is read into memory whole.</remarks>
-    public static async Task<(TextEmbeddingRequest? Sent, Refused? Refused)> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
+    public static async Task<(TextEmbeddingRequest? Sent, HttpRefusal? Refused)> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-            limit.MaxRequestBodySize = MostBytes;
+            limit.MaxRequestBodySize = MaxBytes;
 
         try
         {
             TextEmbeddingRequest? sent = await JsonSerializer.DeserializeAsync(request.Body, ServerJson.Default.TextEmbeddingRequest, cancellationToken);
 
-            return sent is null ? (null, Refused.Arguments("The body is null.", HowToSend)) : (sent, null);
+            return sent is null ? (null, HttpRefusal.Arguments("The body is null.", HowToSend)) : (sent, null);
         }
         catch (JsonException failure)
         {
-            return (null, Refused.Arguments($"The body cannot be read: {failure.Message}", HowToSend));
+            return (null, HttpRefusal.Arguments($"The body cannot be read: {failure.Message}", HowToSend));
         }
         catch (BadHttpRequestException failure)
         {
-            return (null, Refused.Arguments(failure.Message, $"JSON is at most {MostBytes} bytes here.", failure.StatusCode));
+            return (null, HttpRefusal.Arguments(failure.Message, $"JSON is at most {MaxBytes} bytes here.", failure.StatusCode));
         }
     }
 }

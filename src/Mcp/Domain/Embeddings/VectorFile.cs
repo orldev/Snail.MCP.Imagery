@@ -11,8 +11,8 @@ public sealed record VectorFile(
     string Model,
     string Revision,
     int Dimensions,
-    IReadOnlyList<KeptPicture> Pictures,
-    IReadOnlyList<KeptText> Texts)
+    IReadOnlyList<PictureVector> Pictures,
+    IReadOnlyList<TextVector> Texts)
 {
     /// <summary>The extension of a file of vectors.</summary>
     public const string Extension = ".json";

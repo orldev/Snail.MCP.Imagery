@@ -15,7 +15,7 @@ internal static class EnlargementRegistration
         public IServiceCollection AddEnlargements()
         {
             services.TryAddSingleton<IEnlargementEngine, MfluxEngine>();
-            services.AddKindOfWork<EnlargementTask, EnlargementWork>("enlargement");
+            services.AddKindOfWork<EnlargementTask, EnlargementHandler>("enlargement");
 
             return services;
         }

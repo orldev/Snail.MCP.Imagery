@@ -42,7 +42,7 @@ public sealed class CutoutRefusalTests : IDisposable
     [Fact]
     public async Task Put_TooManyBoxes_IsRefusedForItsArguments()
     {
-        string boxes = string.Join(',', Enumerable.Repeat("""{"left":0.1,"top":0.1,"right":0.4,"bottom":0.9}""", CutoutLimits.MostBoxes + 1));
+        string boxes = string.Join(',', Enumerable.Repeat("""{"left":0.1,"top":0.1,"right":0.4,"bottom":0.9}""", CutoutLimits.MaxBoxes + 1));
         using MultipartFormDataContent body = new() { { new StringContent($$"""{"boxes":[{{boxes}}]}"""), "request" }, { Picture(64, 64), "picture", "p.png" } };
 
         await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
@@ -60,7 +60,7 @@ public sealed class CutoutRefusalTests : IDisposable
     [Fact]
     public async Task Put_APictureTooSmall_IsRefusedForItsArguments()
     {
-        using MultipartFormDataContent body = new() { { Picture(64, ImageryLimits.LeastPictureSide - 1), "picture", "p.png" } };
+        using MultipartFormDataContent body = new() { { Picture(64, ImageryLimits.MinPictureSide - 1), "picture", "p.png" } };
 
         await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
     }

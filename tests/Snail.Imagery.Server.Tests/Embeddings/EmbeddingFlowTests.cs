@@ -8,7 +8,7 @@ using Snail.Toolkit.Imagery.Embeddings;
 
 namespace Snail.Imagery.Server.Tests.Embeddings;
 
-/// <summary>How a batch gets its turn beside the line of work, and what it hears when it gets none.</summary>
+/// <summary>How a batch gets its turn beside the queue of work, and what it hears when it gets none.</summary>
 public sealed class EmbeddingFlowTests : IDisposable
 {
     private readonly ServerFolder _folder = new();
@@ -104,7 +104,7 @@ public sealed class EmbeddingFlowTests : IDisposable
     [Fact]
     public async Task Embed_WhenTheProgramFails_SaysWhy()
     {
-        HeldEmbeddingEngine embedding = new() { Instead = new EmbeddedBatch([], new ImageryRefusal("It broke.", null, RefusalTypes.Engine)) };
+        HeldEmbeddingEngine embedding = new() { Instead = new EmbeddingResult([], new ImageryRefusal("It broke.", null, RefusalTypes.Engine)) };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = embedding };
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Embeddings.EmbedAsync([Picture()]));
@@ -127,7 +127,7 @@ public sealed class EmbeddingFlowTests : IDisposable
 
     [Theory]
     [InlineData(0)]
-    [InlineData(EmbeddingLimits.MostPictures + 1)]
+    [InlineData(EmbeddingLimits.MaxPictures + 1)]
     public async Task Post_TooFewOrTooManyPictures_IsRefusedForItsArguments(int count)
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
@@ -203,8 +203,8 @@ public sealed class EmbeddingFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData(EmbeddingLimits.MostTexts + 1, 10, "65 texts")]
-    [InlineData(2, EmbeddingLimits.MostTextLength + 1, "Text 1 has 1001 characters")]
+    [InlineData(EmbeddingLimits.MaxTexts + 1, 10, "65 texts")]
+    [InlineData(2, EmbeddingLimits.MaxTextLength + 1, "Text 1 has 1001 characters")]
     public async Task Post_TooManyOrTooLongTexts_SaysWhich(int count, int length, string expected)
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
@@ -220,11 +220,11 @@ public sealed class EmbeddingFlowTests : IDisposable
     public async Task EmbedText_TheLargestBatch_IsTaken()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
-        string[] texts = [.. Enumerable.Repeat(new string('ж', EmbeddingLimits.MostTextLength), EmbeddingLimits.MostTexts)];
+        string[] texts = [.. Enumerable.Repeat(new string('ж', EmbeddingLimits.MaxTextLength), EmbeddingLimits.MaxTexts)];
 
         EmbeddingReport report = await server.Client().Embeddings.EmbedTextAsync(new TextEmbeddingRequest { Texts = texts });
 
-        Assert.Equal(EmbeddingLimits.MostTexts, report.Embeddings.Count);
+        Assert.Equal(EmbeddingLimits.MaxTexts, report.Embeddings.Count);
     }
 
     private static async Task<JsonNode> IsRefusedAsync(HostedServer server, HttpContent body, HttpStatusCode status, string type)

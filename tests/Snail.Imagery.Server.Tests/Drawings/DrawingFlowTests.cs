@@ -1,9 +1,9 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Snail.Imagery.Server.Adapters.Sqlite;
-using Snail.Imagery.Server.Application.Line;
+using Snail.Imagery.Server.Application.Queue;
 using Snail.Imagery.Server.Domain.Drawings;
-using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -42,7 +42,7 @@ public sealed class DrawingFlowTests : IDisposable
         DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 1024, Height = 512 });
 
         byte[] original = (await client.Drawings.ReadPictureAsync(report.Id, 1))!;
-        byte[] preview = (await client.Drawings.ReadPictureAsync(report.Id, 1, PictureForm.Preview))!;
+        byte[] preview = (await client.Drawings.ReadPictureAsync(report.Id, 1, PictureVariant.Preview))!;
         using SkiaSharp.SKBitmap small = SkiaSharp.SKBitmap.Decode(preview);
 
         Assert.Equal(report.Pictures[0].Bytes, original.Length);
@@ -202,7 +202,7 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WhenTheEngineFails_SaysWhyAndGoesOnWithTheLine()
     {
-        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? new DrawnFiles([], new ImageryRefusal("no memory", null, RefusalTypes.Engine)) : null! };
+        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? new DrawingResult([], new ImageryRefusal("no memory", null, RefusalTypes.Engine)) : null! };
         await using HostedServer server = new(_folder, engine);
 
         DrawingReport bad = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "bad" });
@@ -229,7 +229,7 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WhenAPictureIsMissing_IsAFailureOfTheEngine()
     {
-        HeldDrawingEngine engine = new() { Instead = task => new DrawnFiles([.. task.Seeds.Select(_ => "/nowhere.png")]) };
+        HeldDrawingEngine engine = new() { Instead = task => new DrawingResult([.. task.Seeds.Select(_ => "/nowhere.png")]) };
         await using HostedServer server = new(_folder, engine);
 
         DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
@@ -265,7 +265,7 @@ public sealed class DrawingFlowTests : IDisposable
         Assert.Equal(DrawingState.Waiting, other.State);
     }
 
-    /// <summary>A stop of the server gives the drawing back to the line, and the next start draws it.</summary>
+    /// <summary>A stop of the server gives the drawing back to the queue, and the next start draws it.</summary>
     [Fact]
     public async Task Restart_InTheMiddleOfADrawing_DrawsItAgain()
     {
@@ -293,18 +293,18 @@ public sealed class DrawingFlowTests : IDisposable
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
         await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
-        LineDesk desk = server.Part<LineDesk>();
-        LineStore store = server.Part<LineStore>();
+        WorkQueue queue = server.Part<WorkQueue>();
+        WorkStore store = server.Part<WorkStore>();
 
-        for (int death = 1; death < LineDesk.MostInterruptions; death++)
+        for (int death = 1; death < WorkQueue.MaxInterruptions; death++)
         {
             await Eventually.TrueAsync(() => store.CountIn(WorkState.Running) == 1);
-            desk.Recover();
+            queue.Recover();
             Assert.Equal(DrawingState.Waiting, (await client.Drawings.FindAsync(id))!.State);
             store.TakeNext(DateTimeOffset.UtcNow);
         }
 
-        desk.Recover();
+        queue.Recover();
 
         Assert.Equal(RefusalTypes.Interrupted, (await client.Drawings.FindAsync(id))!.Failure!.Type);
     }
@@ -317,7 +317,7 @@ public sealed class DrawingFlowTests : IDisposable
         string stray = Directory.CreateDirectory(Path.Combine(_folder.Data, "pictures", Guid.NewGuid().ToString("D"))).FullName;
         await Task.Delay(20);
 
-        server.Part<LineDesk>().RemoveExpired();
+        server.Part<WorkQueue>().RemoveExpired();
 
         Assert.Null(await server.Client().Drawings.FindAsync(report.Id));
         Assert.False(Directory.Exists(stray));

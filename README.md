@@ -2,9 +2,9 @@
 
 Draws, edits, enlarges, cuts out and finds pictures on a Mac of your own. Two programs:
 
-- **`snail-imagery-server`** (`src/Server`) runs on the Mac with the models. It keeps one line of work for every
+- **`snail-imagery-server`** (`src/Server`) runs on the Mac with the models. It keeps one queue of work for every
   project and does one thing at a time: draws from words or from photos through [mflux](https://github.com/filipstrand/mflux), makes pictures
-  larger through it too, cuts out through [ONNX Runtime](https://onnxruntime.ai). Beside the line it turns pictures
+  larger through it too, cuts out through [ONNX Runtime](https://onnxruntime.ai). Beside the queue it turns pictures
   into vectors, for programs that group pictures or look for similar ones. It answers over HTTP.
 - **`s3l-mcp-imagery`** (`src/Mcp`) runs beside the agent. It asks the server and saves the pictures as files here.
 
@@ -89,7 +89,7 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | --- | --- | --- |
 | `Clients` | who may ask: `Name` and `KeyHash` each, and `CanManageModels` for a key that installs and removes models | none, and the server does not start |
 | `Neighbours` | programs that run the same weights past the server: `Name` and `Models` each | none |
-| `DataFolder` | the line, the pictures sent and the finished ones | `~/.snail-imagery` |
+| `DataFolder` | the queue, the pictures sent and the finished ones | `~/.snail-imagery` |
 | `ProgramsFolder` | the folder of mflux's programs, with `hf` beside them | `~/.local/share/uv/tools/mflux/bin` |
 | `ModelsFolder` | the Hugging Face cache | `~/.cache/huggingface/hub` |
 | `SpareBytes` | what an installation leaves free on the disk | 20 GB |
@@ -117,7 +117,7 @@ Every address but `/health` needs `Authorization: Bearer <key>`. A client sees i
 | `PUT /drawings/{id}` | asks for a drawing under an id (a GUID) the client picks; the same again finds the first one. JSON to draw from words; a form to draw from photos: `request` (JSON) and 1 to 3 files `photo`, each within the limits of a picture to cut |
 | `GET /drawings/{id}?wait=50` | where it stands; holds the answer up to `wait` seconds until that changes |
 | `GET /drawings/{id}/pictures/{n}` | a picture, PNG; with `/preview` a small JPEG |
-| `DELETE /drawings/{id}` | removes it: out of the line, off the engine or off the disk |
+| `DELETE /drawings/{id}` | removes it: out of the queue, off the engine or off the disk |
 | `PUT /cutouts/{id}` | asks for a cutout: a form of two parts, `request` (JSON) and `picture` (PNG, JPEG or WebP, up to 50 MB and 50 megapixels) |
 | `GET /cutouts/{id}?wait=50` | where it stands, the same way |
 | `GET /cutouts/{id}/silhouettes/{n}` | a thing on transparency, PNG; `/mask` is its grey mask, `/preview` a small JPEG |
@@ -174,14 +174,14 @@ one set have 0.7, so a bound found for pictures does not fit words. Any language
 drawings of dishes the name put the right one among the first five 130 times in English and 113 times in Russian. Capitals make
 no difference, and the first 30 to 50 words are read. One empty or too long text refuses the whole batch.
 
-A batch does not stand in the line: it is answered at once while the server draws from words, cuts out or enlarges.
+A batch does not stand in the queue: it is answered at once while the server draws from words, cuts out or enlarges.
 Batches go one at a time, and a drawing from photos takes all the memory, so a batch waits until it is done. After 50
 seconds of that the answer is 503 with the type `busy`: ask again, as the C# client does by itself.
 
 Pictures are kept for `KeptFor` after the work is finished and then deleted with it, unless the client removes them
 before. What a client sent is deleted as soon as its work is finished. The server looks every ten minutes.
 
-An error is always `{"error": …, "hint": …, "type": …}`. The line survives a restart: work that was in the middle
+An error is always `{"error": …, "hint": …, "type": …}`. The queue survives a restart: work that was in the middle
 is done again, and given up after three interruptions. Prompts and pictures are never written to the log.
 
 ### Its models
@@ -200,7 +200,7 @@ is done again, and given up after three interruptions. Prompts and pictures are 
 A model has to be installed before it is used, the default ones too: `PUT /models/birefnet`.
 
 Drawing from photos is slow and large: on an M5 Pro with 64 GB one picture of a megapixel from one photo took 5 minutes and
-16 seconds and 63 GB at its peak. Nothing else of the line is done meanwhile, and more photos and more pixels take longer.
+16 seconds and 63 GB at its peak. Nothing else of the queue is done meanwhile, and more photos and more pixels take longer.
 
 Making pictures larger, on the same Mac and by the size of the result: 1.7 megapixels took 22 seconds and 10 GB, 7
 megapixels 86 seconds and 12 GB, 16.8 megapixels, which is the most, 209 seconds and 18 GB.
@@ -227,14 +227,14 @@ Built on [Snail.Sdk](https://github.com/orldev/Snail.Sdk): the rules, the dotnet
 `~/.s3l-mcp`, the shared workflows. The client library comes from `packages/` until it is released. The tests start
 both programs; `SNAIL_IMAGERY_SERVER` and `SNAIL_IMAGERY_HTTP_SERVER` name published ones to test instead.
 
-The server is laid out in layers: `Domain` holds records and what is known without asking anybody, `Application` the line,
-the desks and the kinds of work, with what they need of the outside as interfaces in `Ports`, and `Adapters` speak HTTP,
-SQLite, SkiaSharp, mflux, `hf` and ONNX Runtime. A new kind of work brings a `WorkTask`, a `KindOfWork` and its
-registration in `Extensions`; the line and its worker do not change.
+The server is laid out in layers: `Domain` holds records and what is known without asking anybody, `Application` the queue,
+the registry of models and a handler for each kind of work, with what they need of the outside as interfaces in `Ports`, and `Adapters` speak HTTP,
+SQLite, SkiaSharp, mflux, `hf` and ONNX Runtime. A new kind of work brings a `WorkTask`, a `WorkHandler` and its
+registration in `Extensions`; the queue and its worker do not change.
 
 The MCP server has the same layers: the methods of `Tools` only pass a call on, `Application` checks it and does the work,
-with the disk and the memory of vectors as interfaces in `Ports`, and `Adapters` hold both. Work that takes time is an
-`Errand`, checked before its job begins.
+with the disk and the cache of vectors as interfaces in `Ports`, and `Adapters` hold both. Work that takes time is a
+`JobWork`, checked before its job begins.
 
 `benchmarks` measures what a search costs on this machine and what a tool costs without the network; the numbers to compare
 with lie in `benchmarks/baseline`.

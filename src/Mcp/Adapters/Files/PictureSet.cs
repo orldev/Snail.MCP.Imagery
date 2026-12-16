@@ -8,7 +8,7 @@ internal static class PictureSet
 {
     /// <summary>The most pictures of one call.</summary>
     /// <remarks>Every new one of them travels to the Imagery server: a folder named by mistake must not send a whole disk.</remarks>
-    public const int MostPictures = 5000;
+    public const int MaxPictures = 5000;
 
     private static readonly IReadOnlyList<string> Extensions = [".png", ".jpg", ".jpeg", ".webp"];
 
@@ -36,8 +36,8 @@ internal static class PictureSet
             if (file != excluded)
                 files.Add(file);
 
-            if (files.Count > MostPictures)
-                return Refusals.Arguments($"pictures names more than {MostPictures} pictures.", "Name fewer, or the folders below one at a time.");
+            if (files.Count > MaxPictures)
+                return Refusals.Arguments($"pictures names more than {MaxPictures} pictures.", "Name fewer, or the folders below one at a time.");
         }
 
         if (files.Count == 0)

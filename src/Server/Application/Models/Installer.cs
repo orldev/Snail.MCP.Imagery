@@ -11,10 +11,10 @@ namespace Snail.Imagery.Server.Application.Models;
 /// <summary>Downloads the models somebody asked for, one at a time.</summary>
 /// <remarks>A server stopped in the middle leaves the model asked for, and the next start goes on with the files it lacks.</remarks>
 internal sealed partial class Installer(
-    ModelDesk desk,
-    IModelShelf shelf,
-    IWeightSource weights,
-    Changes changes,
+    ModelRegistry registry,
+    IModelStorage storage,
+    IModelSource weights,
+    ChangeSignal changes,
     TimeProvider time,
     IOptions<ServerSettings> settings,
     ILogger<Installer> logger) : BackgroundService
@@ -26,7 +26,7 @@ internal sealed partial class Installer(
     private static readonly TimeSpan Look = TimeSpan.FromSeconds(10);
 
     /// <inheritdoc/>
-    /// <remarks>An exception that leaves this method stops the whole server, the line of drawings with it.</remarks>
+    /// <remarks>An exception that leaves this method stops the whole server, the queue of drawings with it.</remarks>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -48,7 +48,7 @@ internal sealed partial class Installer(
         while (!stoppingToken.IsCancellationRequested)
         {
             Task changed = changes.Next;
-            using RunningInstallation? running = desk.TakeNext();
+            using RunningInstallation? running = registry.TakeNext();
 
             if (running is null)
             {
@@ -63,7 +63,7 @@ internal sealed partial class Installer(
             }
             finally
             {
-                desk.Release(running);
+                registry.Release(running);
             }
         }
     }
@@ -77,7 +77,7 @@ internal sealed partial class Installer(
         if (stoppingToken.IsCancellationRequested)
             return;
 
-        desk.Finish(running, failure);
+        registry.Finish(running, failure);
         string end = running.IsRemoved ? "removed" : failure?.Type ?? "installed";
         Ended(logger, running.Model.Name, running.Client, end, Stopwatch.GetElapsedTime(since).TotalSeconds);
     }
@@ -87,11 +87,11 @@ internal sealed partial class Installer(
     {
         try
         {
-            shelf.DeleteIncomplete(model);
+            storage.DeleteIncomplete(model);
             ImageryRefusal? failure = await DownloadAsync(model, cancellationToken);
 
-            return failure is null && !shelf.IsInstalled(model)
-                ? new ImageryRefusal($"The download of '{model.Name}' ended, and {model.Bytes - shelf.BytesOf(model)} bytes are missing.", "Ask for it again: what is there already is not downloaded twice.", RefusalTypes.Engine)
+            return failure is null && !storage.IsInstalled(model)
+                ? new ImageryRefusal($"The download of '{model.Name}' ended, and {model.Bytes - storage.BytesOf(model)} bytes are missing.", "Ask for it again: what is there already is not downloaded twice.", RefusalTypes.Engine)
                 : failure;
         }
         catch (OperationCanceledException)
@@ -147,7 +147,7 @@ internal sealed partial class Installer(
     {
         try
         {
-            return shelf.BytesOf(model) + shelf.IncompleteBytesOf(model);
+            return storage.BytesOf(model) + storage.IncompleteBytesOf(model);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {

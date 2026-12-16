@@ -9,8 +9,8 @@ internal interface IEmbeddingEngine
     string Version { get; }
 
     /// <summary>Turns pictures into vectors of length 1; cancelling stops the program.</summary>
-    Task<EmbeddedBatch> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken);
+    Task<EmbeddingResult> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken);
 
     /// <summary>Turns texts into vectors of length 1 that compare with those of pictures; cancelling stops the program.</summary>
-    Task<EmbeddedBatch> EmbedTextAsync(TextInstructions task, CancellationToken cancellationToken);
+    Task<EmbeddingResult> EmbedTextAsync(TextEmbeddingInstructions task, CancellationToken cancellationToken);
 }

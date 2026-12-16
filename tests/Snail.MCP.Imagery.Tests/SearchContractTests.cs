@@ -22,11 +22,11 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
         JsonElement search = await ParametersOfAsync(client, "imagery_search");
         JsonElement embed = await ParametersOfAsync(client, "imagery_embed");
 
-        Assert.Contains($"Up to {PictureSet.MostPictures} pictures", Said(search, "pictures"), StringComparison.Ordinal);
-        Assert.Contains($"Up to {PictureSet.MostPictures} pictures", Said(embed, "pictures"), StringComparison.Ordinal);
-        Assert.Contains($"up to {EmbeddingLimits.MostTextLength} characters", Said(search, "words"), StringComparison.Ordinal);
-        Assert.Contains($"1 to {SearchOrder.MostFound}", Said(search, "most"), StringComparison.Ordinal);
-        Assert.Contains($"up to {EmbeddingLimits.MostTexts} of up to {EmbeddingLimits.MostTextLength} characters", Said(embed, "texts"), StringComparison.Ordinal);
+        Assert.Contains($"Up to {PictureSet.MaxPictures} pictures", Said(search, "pictures"), StringComparison.Ordinal);
+        Assert.Contains($"Up to {PictureSet.MaxPictures} pictures", Said(embed, "pictures"), StringComparison.Ordinal);
+        Assert.Contains($"up to {EmbeddingLimits.MaxTextLength} characters", Said(search, "words"), StringComparison.Ordinal);
+        Assert.Contains($"1 to {SearchParameters.MaxFound}", Said(search, "most"), StringComparison.Ordinal);
+        Assert.Contains($"up to {EmbeddingLimits.MaxTexts} of up to {EmbeddingLimits.MaxTextLength} characters", Said(embed, "texts"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -87,12 +87,12 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
         string folder = Path.GetDirectoryName(imagery.WriteNight("many/night-000.png"))!;
         string last = imagery.WriteScene("many/z-day.png");
 
-        for (int number = 1; number <= EmbeddingLimits.MostPictures; number++)
+        for (int number = 1; number <= EmbeddingLimits.MaxPictures; number++)
             File.Copy(Path.Combine(folder, "night-000.png"), Path.Combine(folder, $"night-{number:000}.png"), overwrite: true);
 
         CallToolResult answer = await client.CallToolAsync("imagery_search", Searching(folder, ("words", "a red dress"), ("most", 1)));
 
-        Assert.Equal(EmbeddingLimits.MostPictures + 2, answer.Data()!["result"]!["compared"]!.GetValue<int>());
+        Assert.Equal(EmbeddingLimits.MaxPictures + 2, answer.Data()!["result"]!["compared"]!.GetValue<int>());
         Assert.Equal(last, Assert.Single(FilesOf(answer.Data()!["result"]!["pictures"]!)));
     }
 
@@ -101,7 +101,7 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
     [InlineData("a dress", "scene", 10)]
     [InlineData(null, "/tmp/there-is-none.png", 10)]
     [InlineData("a dress", null, 0)]
-    [InlineData("a dress", null, SearchOrder.MostFound + 1)]
+    [InlineData("a dress", null, SearchParameters.MaxFound + 1)]
     public async Task Search_AskedForWhatCannotBe_IsRefusedForIt(string? words, string? like, int most)
     {
         await using McpClient client = await imagery.ConnectedAsync();

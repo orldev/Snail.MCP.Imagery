@@ -19,21 +19,21 @@ internal sealed class HeldEmbeddingEngine(bool isHolding = false) : IEmbeddingEn
     public ConcurrentQueue<EmbeddingInstructions> Stopped { get; } = [];
 
     /// <summary>What to answer instead of vectors.</summary>
-    public EmbeddedBatch? Instead { get; set; }
+    public EmbeddingResult? Instead { get; set; }
 
     public void LetGo() => _permits.Release();
 
     /// <summary>The texts it was told, in their order.</summary>
-    public ConcurrentQueue<TextInstructions> BegunTexts { get; } = [];
+    public ConcurrentQueue<TextEmbeddingInstructions> BegunTexts { get; } = [];
 
-    public Task<EmbeddedBatch> EmbedTextAsync(TextInstructions task, CancellationToken cancellationToken)
+    public Task<EmbeddingResult> EmbedTextAsync(TextEmbeddingInstructions task, CancellationToken cancellationToken)
     {
         BegunTexts.Enqueue(task);
 
-        return Task.FromResult(Instead ?? new EmbeddedBatch([.. task.Texts.Select((_, index) => new Embedding { Number = index + 1, Vector = new float[] { 0, 1 } })]));
+        return Task.FromResult(Instead ?? new EmbeddingResult([.. task.Texts.Select((_, index) => new Embedding { Number = index + 1, Vector = new float[] { 0, 1 } })]));
     }
 
-    public async Task<EmbeddedBatch> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken)
+    public async Task<EmbeddingResult> EmbedAsync(EmbeddingInstructions task, CancellationToken cancellationToken)
     {
         Begun.Enqueue(task);
 
@@ -49,6 +49,6 @@ internal sealed class HeldEmbeddingEngine(bool isHolding = false) : IEmbeddingEn
             throw;
         }
 
-        return Instead ?? new EmbeddedBatch([.. task.Pictures.Select(picture => new Embedding { Number = picture.Number, Vector = new float[] { 1, 0 } })]);
+        return Instead ?? new EmbeddingResult([.. task.Pictures.Select(picture => new Embedding { Number = picture.Number, Vector = new float[] { 1, 0 } })]);
     }
 }

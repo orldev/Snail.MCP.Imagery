@@ -22,11 +22,11 @@ internal sealed class HeldEnlargementEngine(bool isHolding = false) : IEnlargeme
     public (int Width, int Height, SKColor Corner) Seen { get; private set; }
 
     /// <summary>What to answer instead of a larger picture.</summary>
-    public EnlargedFile? Instead { get; set; }
+    public EnlargementResult? Instead { get; set; }
 
     public void LetGo() => _permits.Release();
 
-    public async Task<EnlargedFile> EnlargeAsync(EnlargementInstructions task, string folder, CancellationToken cancellationToken)
+    public async Task<EnlargementResult> EnlargeAsync(EnlargementInstructions task, string folder, CancellationToken cancellationToken)
     {
         using (SKBitmap small = SKBitmap.Decode(task.Picture))
             Seen = (small.Width, small.Height, small.GetPixel(0, 0));
@@ -49,6 +49,6 @@ internal sealed class HeldEnlargementEngine(bool isHolding = false) : IEnlargeme
         int scale = task.ShortSide / Math.Min(Seen.Width, Seen.Height);
         ServerFolder.WritePicture(file, Seen.Width * scale, Seen.Height * scale);
 
-        return Instead ?? new EnlargedFile(file);
+        return Instead ?? new EnlargementResult(file);
     }
 }

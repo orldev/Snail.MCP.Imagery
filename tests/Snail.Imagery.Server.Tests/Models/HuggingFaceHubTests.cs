@@ -110,6 +110,6 @@ public sealed class HuggingFaceHubTests : IDisposable
     {
         IOptions<ServerSettings> settings = Options.Create(new ServerSettings { ProgramsFolder = _folder.Programs, ModelsFolder = _folder.Models });
 
-        return new HuggingFaceHub(settings, new ModelShelf(settings), time ?? TimeProvider.System);
+        return new HuggingFaceHub(settings, new ModelStorage(settings), time ?? TimeProvider.System);
     }
 }

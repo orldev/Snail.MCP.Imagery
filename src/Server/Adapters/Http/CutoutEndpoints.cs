@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Cutouts;
-using Snail.Imagery.Server.Application.Line;
 using Snail.Imagery.Server.Application.Ports;
+using Snail.Imagery.Server.Application.Queue;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Cutouts;
@@ -38,12 +38,12 @@ internal static class CutoutEndpoints
         Guid id,
         Caller caller,
         HttpRequest request,
-        LineDesk desk,
+        WorkQueue queue,
         IPictureFolders pictures,
         IOptions<ServerSettings> settings,
         CancellationToken cancellationToken)
     {
-        (SentPicture<CutoutRequest>? sent, Refused? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.CutoutRequest, Example, cancellationToken);
+        (SentPicture<CutoutRequest>? sent, HttpRefusal? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.CutoutRequest, Example, cancellationToken);
 
         if (sent is null)
             return unread!.ToResult();
@@ -53,28 +53,28 @@ internal static class CutoutEndpoints
         if (CutoutRules.ProblemOf(cutout) is { } problem)
             return problem.ToResult();
 
-        using TakenFiles taken = new(pictures);
-        SourcePicture? source = await taken.TakeInAsync(sent.File, cancellationToken);
+        using UploadedFiles uploaded = new(pictures);
+        SourcePicture? source = await uploaded.TakeInAsync(sent.File, cancellationToken);
 
         if (SourcePicture.ProblemOf(source) is { } unfit)
             return unfit.ToResult();
 
         KnownModel model = ModelCatalog.Find(cutout.Model ?? settings.Value.DefaultFor(CutoutRules.PurposeOf(cutout)))!;
 
-        return Answers.Of(desk.Ask(caller.Name, id, new CutoutTask(cutout, source!), model, taken.Paths));
+        return Answers.Of(queue.Ask(caller.Name, id, new CutoutTask(cutout, source!), model, uploaded.Paths));
     }
 
-    private static Task<IResult> FindAsync(Guid id, string? wait, Caller caller, LineDesk desk, CancellationToken cancellationToken) =>
-        Answers.FindAsync(id, wait, caller, desk, cancellationToken);
+    private static Task<IResult> FindAsync(Guid id, string? wait, Caller caller, WorkQueue queue, CancellationToken cancellationToken) =>
+        Answers.FindAsync(id, wait, caller, queue, cancellationToken);
 
-    private static IResult Remove(Guid id, Caller caller, LineDesk desk) => Answers.Remove(id, caller, desk);
+    private static IResult Remove(Guid id, Caller caller, WorkQueue queue) => Answers.Remove(id, caller, queue);
 
-    private static IResult ReadCutout(Guid id, int number, Caller caller, LineDesk desk, IPictureFolders pictures) =>
-        Answers.Read(id, number, PictureKind.Original, caller, desk, pictures);
+    private static IResult ReadCutout(Guid id, int number, Caller caller, WorkQueue queue, IPictureFolders pictures) =>
+        Answers.Read(id, number, PictureKind.Original, caller, queue, pictures);
 
-    private static IResult ReadMask(Guid id, int number, Caller caller, LineDesk desk, IPictureFolders pictures) =>
-        Answers.Read(id, number, PictureKind.Mask, caller, desk, pictures);
+    private static IResult ReadMask(Guid id, int number, Caller caller, WorkQueue queue, IPictureFolders pictures) =>
+        Answers.Read(id, number, PictureKind.Mask, caller, queue, pictures);
 
-    private static IResult ReadPreview(Guid id, int number, Caller caller, LineDesk desk, IPictureFolders pictures) =>
-        Answers.Read(id, number, PictureKind.Preview, caller, desk, pictures);
+    private static IResult ReadPreview(Guid id, int number, Caller caller, WorkQueue queue, IPictureFolders pictures) =>
+        Answers.Read(id, number, PictureKind.Preview, caller, queue, pictures);
 }

@@ -13,7 +13,7 @@ namespace Snail.Imagery.Server.Adapters.HuggingFace;
 /// The cache keeps one copy of a file for all the models that have it and counts who refers to it: only the library that
 /// writes the cache knows how. Z-Image Turbo and FLUX.2 klein share a tokenizer this way.
 /// </remarks>
-internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShelf shelf, TimeProvider time) : IWeightSource
+internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelStorage storage, TimeProvider time) : IModelSource
 {
     private const string Name = "hf";
 
@@ -26,7 +26,7 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShe
     /// <inheritdoc/>
     public async Task<ImageryRefusal?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
     {
-        foreach (WeightPart part in model.Parts)
+        foreach (RepositoryFiles part in model.Parts)
         {
             IEnumerable<string> files = part.Files.SelectMany(file => new[] { "--include", file });
 
@@ -40,18 +40,18 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShe
     /// <inheritdoc/>
     public async Task<ImageryRefusal?> RemoveAsync(KnownModel model, CancellationToken cancellationToken)
     {
-        foreach (WeightPart part in model.Parts.Where(shelf.HasFilesOf))
+        foreach (RepositoryFiles part in model.Parts.Where(storage.HasFilesOf))
         {
             if (await RemoveAsync(part, cancellationToken) is { } failure)
                 return failure;
         }
 
-        shelf.DeleteBegun(model);
+        storage.DeleteBegun(model);
 
-        return shelf.HasFilesOf(model) ? Failed($"hf said it removed '{model.Name}', and its files are still in the cache.") : null;
+        return storage.HasFilesOf(model) ? Failed($"hf said it removed '{model.Name}', and its files are still in the cache.") : null;
     }
 
-    private async Task<ImageryRefusal?> RemoveAsync(WeightPart part, CancellationToken cancellationToken)
+    private async Task<ImageryRefusal?> RemoveAsync(RepositoryFiles part, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = new(RemovalTimeout, time);
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
@@ -73,7 +73,7 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShe
 
         ProcessStartInfo start = ProgramRun.StartOf(_program, arguments);
 
-        start.Environment["HF_HUB_CACHE"] = shelf.Folder;
+        start.Environment["HF_HUB_CACHE"] = storage.Folder;
         start.Environment["HF_HUB_DISABLE_PROGRESS_BARS"] = "1";
         start.Environment["HF_HUB_DISABLE_TELEMETRY"] = "1";
         ProgramEnd end = await ProgramRun.RunAsync(start, cancellationToken);

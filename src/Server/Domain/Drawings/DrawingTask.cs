@@ -1,5 +1,5 @@
-using Snail.Imagery.Server.Domain.Line;
 using Snail.Imagery.Server.Domain.Pictures;
+using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -12,7 +12,7 @@ namespace Snail.Imagery.Server.Domain.Drawings;
 internal sealed record DrawingTask(DrawingRequest Request, int Steps, IReadOnlyList<int> Seeds) : WorkTask
 {
     /// <summary>The photos it begins with, in their order; none when it is drawn from words alone.</summary>
-    /// <remarks>Set and not a parameter: the line of an earlier server holds drawings that do not have it.</remarks>
+    /// <remarks>Set and not a parameter: the queue of an earlier server holds drawings that do not have it.</remarks>
     public IReadOnlyList<SourcePicture> Photos { get; set; } = [];
 
     /// <inheritdoc/>

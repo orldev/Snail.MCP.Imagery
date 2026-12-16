@@ -13,7 +13,7 @@ internal static class ToolDescriptions
         the result once it ends. Draw variants with count, then repeat the chosen one at another size or prompt by its seed.
         """;
 
-    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Drawings.DrawingLimits.MostPromptLength"/>; a guard test holds the words to it.</summary>
+    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Drawings.DrawingLimits.MaxPromptLength"/>; a guard test holds the words to it.</summary>
     public const string Prompt = "The picture in words, up to 8000 characters: the subject, the setting, the light, the style. Say what is there, not what is not: the model has no negative prompt.";
 
     public const string File = "The absolute path of the .png file to save to, such as /Users/me/pictures/lemon.png; its folder is made when there is none. Several pictures become lemon.png, lemon-2.png and so on.";
@@ -43,7 +43,7 @@ internal static class ToolDescriptions
 
     public const string EditPrompt = "What to make of the photos in words, up to 8000 characters, such as \"Put the car of the first photo on the road of the second, in evening light\". Say what stays as it is too.";
 
-    /// <summary>The number is <see cref="Snail.Toolkit.Imagery.Drawings.DrawingLimits.MostPhotos"/>; a guard test holds the words to it.</summary>
+    /// <summary>The number is <see cref="Snail.Toolkit.Imagery.Drawings.DrawingLimits.MaxPhotos"/>; a guard test holds the words to it.</summary>
     public const string Photos = "The absolute paths of 1 to 3 PNG, JPEG or WebP files on this machine, each up to 50 MB and 50 megapixels; the prompt calls them the first, the second and the third.";
 
     public const string EditedFile = "The absolute path of the .png file to save to, such as /Users/me/pictures/car-evening.png; its folder is made when there is none. Several pictures become car-evening.png, car-evening-2.png and so on.";
@@ -88,15 +88,15 @@ internal static class ToolDescriptions
         job://imagery/search/<id> carries the result once it ends.
         """;
 
-    /// <summary>The number is <see cref="Snail.MCP.Imagery.Adapters.Files.PictureSet.MostPictures"/>; a guard test holds the words to it.</summary>
+    /// <summary>The number is <see cref="Snail.MCP.Imagery.Adapters.Files.PictureSet.MaxPictures"/>; a guard test holds the words to it.</summary>
     public const string SearchedPictures = "The absolute paths of the pictures to go through, or of folders: a folder gives every PNG, JPEG and WebP in it and below. Up to 5000 pictures in all.";
 
-    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Embeddings.EmbeddingLimits.MostTextLength"/>; a guard test holds the words to it.</summary>
+    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Embeddings.EmbeddingLimits.MaxTextLength"/>; a guard test holds the words to it.</summary>
     public const string Words = "What the picture shows, such as \"a red car in front of a garage\", up to 1000 characters, of which the first 30 to 50 words count. Any language, and English finds best. Give this or like, not both.";
 
     public const string Like = "The absolute path of a picture to find others like; it is left out of the answer itself. Give this or words, not both.";
 
-    /// <summary>The limit is <see cref="Snail.MCP.Imagery.Application.Embeddings.SearchOrder.MostFound"/>; a guard test holds the words to it.</summary>
+    /// <summary>The limit is <see cref="Snail.MCP.Imagery.Application.Embeddings.SearchParameters.MaxFound"/>; a guard test holds the words to it.</summary>
     public const string MostFound = "How many of the nearest pictures to answer with, 1 to 100; 10 when not given.";
 
     public const string EmbeddingModel = "The name of a model imagery_models lists as installed with the purpose embedding; the server's usual one when not given.";
@@ -147,7 +147,7 @@ internal static class ToolDescriptions
 
     public const string CutoutFile = "The absolute path of the .png file to save to, such as /Users/me/pictures/lemon-cut.png; its folder is made when there is none. Several boxes become lemon-cut.png, lemon-cut-2.png and so on.";
 
-    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Cutouts.CutoutLimits.MostBoxes"/>; a guard test holds the words to it.</summary>
+    /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Cutouts.CutoutLimits.MaxBoxes"/>; a guard test holds the words to it.</summary>
     public const string Boxes = "Boxes drawn close around the things to cut out, up to 16, each {left, top, right, bottom} as shares of the picture's width and height from 0 to 1; the subject of the picture when not given. Use them for parts, such as the windows of a car, or when the subject found is the wrong one.";
 
     public const string WithMask = "Save a mask beside each file too, lemon-cut-mask.png: grey, white where the thing is; false when not given.";

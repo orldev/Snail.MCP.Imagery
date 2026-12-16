@@ -9,5 +9,5 @@ internal interface IDrawingEngine
     string? Version { get; }
 
     /// <summary>Draws into <paramref name="folder"/>; cancelling stops the program and everything it started.</summary>
-    Task<DrawnFiles> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken);
+    Task<DrawingResult> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken);
 }

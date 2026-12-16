@@ -11,9 +11,9 @@ namespace Snail.MCP.Imagery.Tools;
 
 /// <summary>Cutting things out of pictures of this machine on the Imagery server.</summary>
 /// <param name="jobs">The jobs of this server.</param>
-/// <param name="remover">What cuts them out.</param>
+/// <param name="cutouts">What cuts them out.</param>
 [McpServerToolType]
-public sealed class CutoutTools(Jobs jobs, BackgroundRemover remover)
+public sealed class CutoutTools(Jobs jobs, CutoutJobs cutouts)
 {
     /// <summary>Cuts the subject or the things in boxes out of a picture and saves them, as a job.</summary>
     [McpServerTool(Name = "imagery_remove_background", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = true)]
@@ -27,11 +27,11 @@ public sealed class CutoutTools(Jobs jobs, BackgroundRemover remover)
         [Description(ToolDescriptions.Urgency)] Urgency urgency = Urgency.Normal,
         [Description(ToolDescriptions.Wait)] int wait = 60,
         CancellationToken cancellationToken = default) =>
-        await jobs.AnswerAsync(JobKinds.Cutout, remover.Of(new CutoutOrder(picture, file)
+        await jobs.AnswerAsync(JobKinds.Cutout, cutouts.Of(new CutoutParameters(picture, file)
         {
             Boxes = boxes ?? [],
             IsMasked = withMask,
             Model = model,
             Urgency = urgency
-        }), ImageryToolJson.Default.BackgroundRemoval, wait, cancellationToken);
+        }), ImageryToolJson.Default.CutoutResult, wait, cancellationToken);
 }

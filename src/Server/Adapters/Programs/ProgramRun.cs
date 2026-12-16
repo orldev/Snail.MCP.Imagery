@@ -21,7 +21,7 @@ internal static class ProgramRun
     /// <summary>Runs a program to its end; cancelling stops it and everything it started.</summary>
     /// <remarks>
     /// The end is the program's own and not that of its output: <see cref="Process.WaitForExitAsync"/> waits for both, and a
-    /// child left behind with the output in its hands held the line for as long as it lived, past every limit.
+    /// child left behind with the output in its hands held the queue for as long as it lived, past every limit.
     /// </remarks>
     public static async Task<ProgramEnd> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
     {

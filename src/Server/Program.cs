@@ -3,8 +3,8 @@ using Snail.Imagery.Server.Adapters.Onnx;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Extensions;
 
-if (args is [CuttingProgram.Command, string folder])
-    return CuttingProgram.Run(folder);
+if (args is [CutoutProgram.Command, string folder])
+    return CutoutProgram.Run(folder);
 
 if (args is [EmbeddingProgram.Command, string batch])
     return EmbeddingProgram.Run(batch);

@@ -11,14 +11,14 @@ internal static class ModelRegistration
 {
     extension(IServiceCollection services)
     {
-        /// <summary>The shelf of weights, the hub they come from, the desk they are asked for at and the installer.</summary>
+        /// <summary>The storage of weights, the hub they come from, the registry they are asked for in and the installer.</summary>
         public IServiceCollection AddModels()
         {
-            services.AddSingleton<ModelShelf>();
-            services.AddSingleton<IModelShelf>(provider => provider.GetRequiredService<ModelShelf>());
-            services.AddSingleton<IModelBook>(provider => provider.GetRequiredService<LineStore>());
-            services.TryAddSingleton<IWeightSource, HuggingFaceHub>();
-            services.AddSingleton<ModelDesk>();
+            services.AddSingleton<ModelStorage>();
+            services.AddSingleton<IModelStorage>(provider => provider.GetRequiredService<ModelStorage>());
+            services.AddSingleton<IModelUsageStore>(provider => provider.GetRequiredService<WorkStore>());
+            services.TryAddSingleton<IModelSource, HuggingFaceHub>();
+            services.AddSingleton<ModelRegistry>();
             services.AddHostedService<Installer>();
 
             return services;

@@ -22,11 +22,11 @@ internal sealed class HeldDrawingEngine(bool isHolding = false) : IDrawingEngine
     public IReadOnlyList<(int Width, int Height, SKColor Corner, SKColor Middle)> Photos { get; private set; } = [];
 
     /// <summary>What to do instead of drawing; draws when null.</summary>
-    public Func<DrawingInstructions, DrawnFiles>? Instead { get; set; }
+    public Func<DrawingInstructions, DrawingResult>? Instead { get; set; }
 
     public void LetGo(int count = 1) => _permits.Release(count);
 
-    public async Task<DrawnFiles> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken)
+    public async Task<DrawingResult> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken)
     {
         Photos = [.. task.Photos.Select(Seen)];
         Begun.Enqueue(task.Prompt);
@@ -53,13 +53,13 @@ internal sealed class HeldDrawingEngine(bool isHolding = false) : IDrawingEngine
         return (bitmap.Width, bitmap.Height, bitmap.GetPixel(0, 0), bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2));
     }
 
-    private static DrawnFiles Drawn(DrawingInstructions task, string folder)
+    private static DrawingResult Drawn(DrawingInstructions task, string folder)
     {
         List<string> files = [.. task.Seeds.Select(seed => Path.Combine(folder, $"s{seed}.png"))];
 
         foreach (string file in files)
             ServerFolder.WritePicture(file, task.Width, task.Height);
 
-        return new DrawnFiles(files);
+        return new DrawingResult(files);
     }
 }

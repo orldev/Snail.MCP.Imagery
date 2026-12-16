@@ -10,15 +10,15 @@ namespace Snail.MCP.Imagery.Tools;
 
 /// <summary>The models of the Imagery server: which there are, bringing one in and taking one away.</summary>
 /// <param name="jobs">The jobs of this server.</param>
-/// <param name="keeper">What brings them in and takes them away.</param>
+/// <param name="models">What brings them in and takes them away.</param>
 [McpServerToolType]
-public sealed class ModelTools(Jobs jobs, ModelKeeper keeper)
+public sealed class ModelTools(Jobs jobs, ModelOperations models)
 {
     /// <summary>Lists the models, installed or not.</summary>
     [McpServerTool(Name = "imagery_models", ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = true)]
     [Description(ToolDescriptions.Models)]
     public async Task<CallToolResult> ModelsAsync(CancellationToken cancellationToken = default) =>
-        ToolAnswer.From(await keeper.AllAsync(cancellationToken), ImageryToolJson.Default.ModelList);
+        ToolAnswer.From(await models.AllAsync(cancellationToken), ImageryToolJson.Default.ModelList);
 
     /// <summary>Downloads a model to the server, as a job.</summary>
     [McpServerTool(Name = "imagery_model_install", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = true)]
@@ -27,7 +27,7 @@ public sealed class ModelTools(Jobs jobs, ModelKeeper keeper)
         [Description(ToolDescriptions.InstalledName)] string name,
         [Description(ToolDescriptions.InstallWait)] int wait = 60,
         CancellationToken cancellationToken = default) =>
-        await jobs.AnswerAsync(JobKinds.Install, keeper.Installing(name), ImageryToolJson.Default.ImageryModel, wait, cancellationToken);
+        await jobs.AnswerAsync(JobKinds.Install, models.Installing(name), ImageryToolJson.Default.ImageryModel, wait, cancellationToken);
 
     /// <summary>Deletes a model from the server.</summary>
     [McpServerTool(Name = "imagery_model_remove", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = true)]
@@ -36,5 +36,5 @@ public sealed class ModelTools(Jobs jobs, ModelKeeper keeper)
         [Description(ToolDescriptions.RemovedName)] string name,
         [Description(ToolDescriptions.EvenIfUsed)] bool evenIfUsed = false,
         CancellationToken cancellationToken = default) =>
-        ToolAnswer.From(await keeper.RemoveAsync(name, evenIfUsed, cancellationToken), ImageryToolJson.Default.RemovedModel);
+        ToolAnswer.From(await models.RemoveAsync(name, evenIfUsed, cancellationToken), ImageryToolJson.Default.RemovedModel);
 }
