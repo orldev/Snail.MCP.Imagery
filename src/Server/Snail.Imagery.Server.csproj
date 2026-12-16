@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The Web SDK builds the application; Snail.Sdk beside it brings the standard's rules (global.json). -->
+  <Sdk Name="Snail.Sdk" />
+
+  <!-- The picture server: runs on the Mac with the models, does one thing at a time and answers over HTTP. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Description>The picture server: one line of drawings for every project, run on a Mac with the models.</Description>
+    <AssemblyName>snail-imagery-server</AssemblyName>
+    <RootNamespace>Snail.Imagery.Server</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="Snail.Toolkit.Imagery" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Snail.Imagery.Server.Tests" />
+  </ItemGroup>
+
+</Project>

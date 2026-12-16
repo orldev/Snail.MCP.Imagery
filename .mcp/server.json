@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.orldev/snail-mcp-imagery",
+  "description": "Draws pictures on your own Mac: a prompt goes to the Imagery server, files come back.",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "nuget",
+      "identifier": "Snail.MCP.Imagery",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [],
+      "environmentVariables": [
+        {
+          "name": "SNAIL_MCP_IMAGERY_ADDRESS",
+          "description": "Address of the Imagery server, such as http://mini:11540",
+          "isRequired": true,
+          "isSecret": false
+        },
+        {
+          "name": "SNAIL_MCP_IMAGERY_API_KEY",
+          "description": "The key the Imagery server gave this client",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/orldev/Snail.MCP.Imagery",
+    "source": "github"
+  }
+}

@@ -1,0 +1,108 @@
+using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Drawings;
+using Snail.Toolkit.Imagery.Models;
+
+namespace Snail.Imagery.Server.Tests.Models;
+
+/// <summary>The models as a client sees them, read from a cache laid out like the real one.</summary>
+public sealed class ModelTests : IDisposable
+{
+    private readonly ServerFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public async Task GetModels_NamesEveryModelOfTheCatalog()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        IReadOnlyList<ImageryModel> models = await server.Client().GetModelsAsync();
+
+        (string, ModelPurpose, bool, bool)[] known =
+        [
+            ("flux2-klein-4b", ModelPurpose.Drawing, true, true),
+            ("z-image-turbo", ModelPurpose.Drawing, false, false),
+            ("qwen-image-edit-2511", ModelPurpose.Editing, false, true),
+            ("birefnet", ModelPurpose.Subject, false, true),
+            ("birefnet-lite", ModelPurpose.Subject, false, false),
+            ("sam-vit-b", ModelPurpose.Boxes, false, true)
+        ];
+
+        Assert.Equal(known, models.Select(model => (model.Name, model.Purpose, model.IsInstalled, model.IsDefault)));
+        Assert.All(models, model => Assert.True(model.Bytes > 100_000_000 && model.Installation is null && model.LastUsedAt is null));
+        Assert.All(models, model => Assert.Equal(model.Purpose is ModelPurpose.Drawing or ModelPurpose.Editing, model.UsualSteps is not null));
+    }
+
+    [Fact]
+    public async Task FindModel_WithAWeightMissing_IsNotInstalled()
+    {
+        File.Delete(_folder.WeightsOf(ServerFolder.Flux));
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        Assert.False((await FluxAsync(server)).IsInstalled);
+    }
+
+    /// <summary>The files that did arrive are whole, so only their size tells that some are missing.</summary>
+    [Fact]
+    public async Task FindModel_WhoseDownloadStoppedInTheMiddle_IsNotInstalled()
+    {
+        _folder.InstallModel(ServerFolder.ZImage, ServerFolder.ZImage.Bytes - 1);
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        Assert.False((await server.Client().FindModelAsync("z-image-turbo"))!.IsInstalled);
+    }
+
+    /// <summary>Its own weights are whole: without the file that makes eight steps enough it would draw mud.</summary>
+    [Fact]
+    public async Task FindModel_WithoutItsAdapter_IsNotInstalled()
+    {
+        long own = ServerFolder.Qwen.Bytes - 849_608_296;
+        _folder.InstallModel(ServerFolder.Qwen, own);
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        Assert.False((await server.Client().FindModelAsync(ServerFolder.Qwen.Name))!.IsInstalled);
+
+        _folder.InstallAdapter(ServerFolder.Qwen, 849_608_296);
+
+        Assert.True((await server.Client().FindModelAsync(ServerFolder.Qwen.Name))!.IsInstalled);
+    }
+
+    [Fact]
+    public async Task FindModel_Unknown_IsNull()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        Assert.Null(await server.Client().FindModelAsync("sdxl"));
+    }
+
+    [Fact]
+    public async Task FindModel_AfterDrawings_NamesWhoUsedIt()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+        ImageryClient folio = server.Client();
+        DrawingReport drawn = await folio.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        await server.Client(HostedServer.KeynexKey).DrawAsync(new DrawingRequest { Prompt = "a car" });
+        await folio.TryRemoveDrawingAsync(drawn.Id);
+
+        ImageryModel model = await FluxAsync(server);
+
+        Assert.Equal(["folio", "keynex"], model.UsedBy.Order(StringComparer.Ordinal));
+        Assert.NotNull(model.LastUsedAt);
+    }
+
+    [Fact]
+    public async Task FindModel_WithNeighbours_NamesThoseThatRunIt()
+    {
+        await using HostedServer server = new(
+            _folder,
+            new HeldEngine(),
+            ("Imagery:Neighbours:0:Name", "Cookbook"),
+            ("Imagery:Neighbours:0:Models:0", "flux2-klein-4b"),
+            ("Imagery:Neighbours:1:Name", "Another"),
+            ("Imagery:Neighbours:1:Models:0", "z-image-turbo"));
+
+        Assert.Equal(["Cookbook"], (await FluxAsync(server)).SharedWith);
+    }
+
+    private static async Task<ImageryModel> FluxAsync(HostedServer server) => (await server.Client().FindModelAsync("flux2-klein-4b"))!;
+}

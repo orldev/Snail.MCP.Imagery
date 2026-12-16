@@ -1,0 +1,205 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using SkiaSharp;
+using Snail.Imagery.Server.Line;
+using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Drawings;
+
+namespace Snail.Imagery.Server.Tests.Drawings;
+
+/// <summary>A drawing that begins with photos, through the library every client uses.</summary>
+public sealed class EditingFlowTests : IDisposable
+{
+    private static readonly DrawingRequest Request = new() { Prompt = "the car of the first photo on the road of the second", Seeds = [5] };
+
+    private readonly ServerFolder _folder = new();
+
+    public EditingFlowTests() => _folder.InstallModel(ServerFolder.Qwen);
+
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public async Task Edit_WithAPhoto_DrawsWithTheUsualModelInTheShapeOfThePhoto()
+    {
+        HeldEngine engine = new();
+        await using HostedServer server = new(_folder, engine);
+        ImageryClient client = server.Client();
+
+        DrawingReport report = await client.EditAsync([Photo(800, 600)], Request);
+
+        Assert.Equal((DrawingState.Drawn, "qwen-image-edit-2511", 8), (report.State, report.Model, report.Steps));
+        Assert.Equal((1, 5, 1184, 880), Assert.Single(report.Pictures) is var picture ? (picture.Number, picture.Seed, picture.Width, picture.Height) : default);
+        Assert.NotNull(await client.ReadPictureAsync(report.Id, 1));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "pictures", report.Id.ToString("D")), "photo-*"));
+    }
+
+    /// <summary>mflux stretches a photo to the size of the picture, so one of another shape reaches it on a white sheet of that size.</summary>
+    [Fact]
+    public async Task Edit_WithPhotosOfTwoShapes_KeepsTheProportionsOfBoth()
+    {
+        HeldEngine engine = new();
+        await using HostedServer server = new(_folder, engine);
+
+        await server.Client().EditAsync([Photo(801, 600), Photo(300, 900)], Request);
+
+        Assert.Equal(2, engine.Photos.Count);
+        Assert.All(engine.Photos, photo => Assert.Equal((1184, 880), (photo.Width, photo.Height)));
+        Assert.All(engine.Photos, photo => Assert.InRange(photo.Middle.Red, 0, 30));
+        Assert.InRange(engine.Photos[0].Corner.Red, 0, 30);
+        Assert.Equal(SKColors.White, engine.Photos[1].Corner);
+    }
+
+    [Fact]
+    public async Task StartEditing_SentTwice_DrawsOnceAndTellsOtherPhotosApart()
+    {
+        HeldEngine engine = new(isHolding: true);
+        await using HostedServer server = new(_folder, engine);
+        ImageryClient client = server.Client();
+        Guid id = Guid.CreateVersion7();
+        byte[] first = Photo(800, 600);
+        byte[] second = Photo(640, 480);
+
+        await client.StartEditingAsync(id, [first, second], Request);
+        DrawingReport again = await client.StartEditingAsync(id, [first, second], Request);
+
+        Assert.Equal(id, again.Id);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartEditingAsync(id, [second, first], Request))).Type);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartEditingAsync(id, [first], Request))).Type);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartDrawingAsync(id, Request))).Type);
+        await Eventually.TrueAsync(() => engine.Begun.Count == 1);
+    }
+
+    /// <summary>The photos wait on the disk: a server that stops in the middle draws from them again.</summary>
+    [Fact]
+    public async Task Restart_InTheMiddle_DrawsFromThePhotosAgain()
+    {
+        Guid id = Guid.CreateVersion7();
+        HeldEngine stopped = new(isHolding: true);
+
+        await using (HostedServer first = new(_folder, stopped))
+        {
+            await first.Client().StartEditingAsync(id, [Photo(800, 600), Photo(640, 480)], Request);
+            await Eventually.TrueAsync(() => !stopped.Begun.IsEmpty);
+        }
+
+        HeldEngine engine = new();
+        await using HostedServer second = new(_folder, engine);
+        await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
+
+        Assert.Equal(2, engine.Photos.Count);
+    }
+
+    [Fact]
+    public async Task Remove_Waiting_DeletesEveryPhoto()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true));
+        ImageryClient client = server.Client();
+        Guid id = Guid.CreateVersion7();
+        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "first" });
+        await client.StartEditingAsync(id, [Photo(800, 600), Photo(640, 480), Photo(64, 64)], Request);
+        Assert.Equal(3, Directory.GetFiles(Path.Combine(_folder.Data, "sources")).Length);
+
+        Assert.True(await client.TryRemoveDrawingAsync(id));
+
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
+    }
+
+    [Fact]
+    public async Task RemoveExpired_WithPhotosOfNoWork_DeletesThem()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+        LineDesk desk = server.Part<LineDesk>();
+        string stray = Path.Combine(_folder.Data, "sources", $"{Guid.NewGuid():D}");
+        await File.WriteAllTextAsync(stray, "1");
+        await File.WriteAllTextAsync($"{stray}.2", "2");
+
+        desk.RemoveExpired();
+
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
+    }
+
+    /// <summary>Each picture from photos takes minutes, so its limit is its own and counts the pictures.</summary>
+    [Fact]
+    public async Task Edit_LongerThanTheLimitOfADrawing_IsNotStopped()
+    {
+        HeldEngine engine = new(isHolding: true);
+        await using HostedServer server = new(_folder, engine, ("Imagery:WorkTimeout", "00:00:00.05"));
+        ImageryClient client = server.Client();
+        Guid id = Guid.CreateVersion7();
+        await client.StartEditingAsync(id, [Photo(64, 64)], Request);
+        await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
+
+        await Task.Delay(300);
+
+        Assert.Empty(engine.Stopped);
+        Assert.Equal(DrawingState.Drawing, (await client.FindDrawingAsync(id))!.State);
+    }
+
+    [Fact]
+    public async Task Edit_LongerThanItsOwnLimit_IsStopped()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true), ("Imagery:EditingTimeout", "00:00:00.1"));
+
+        DrawingReport report = await server.Client().EditAsync([Photo(64, 64)], Request);
+
+        Assert.Equal(RefusalTypes.Timeout, report.Failure!.Type);
+    }
+
+    [Fact]
+    public async Task StartEditing_WithAModelThatKnowsNoPhotos_NamesTheOneThatDoes()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+        ImageryClient client = server.Client();
+
+        ImageryRefusal photos = await RefusalOf(() => client.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
+        ImageryRefusal words = await RefusalOf(() => client.StartDrawingAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
+
+        Assert.Equal((RefusalTypes.Arguments, RefusalTypes.Arguments), (photos.Type, words.Type));
+        Assert.Contains("qwen-image-edit-2511", photos.Hint, StringComparison.Ordinal);
+        Assert.DoesNotContain("qwen-image-edit-2511", words.Hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task StartEditing_WithAFileThatIsNoPhoto_SaysWhichOne()
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+
+        ImageryRefusal refusal = await RefusalOf(() => server.Client().StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64), "<html>"u8.ToArray()], Request));
+
+        Assert.Equal(RefusalTypes.Arguments, refusal.Type);
+        Assert.Contains("Photo 2", refusal.Error, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(4, true)]
+    [InlineData(1, false)]
+    public async Task Put_AFormThatIsNotADrawingFromPhotos_IsRefusedForItsArguments(int photos, bool hasRequest)
+    {
+        await using HostedServer server = new(_folder, new HeldEngine());
+        using HttpClient http = server.CreateClient();
+        http.DefaultRequestHeaders.Authorization = new("Bearer", HostedServer.FolioKey);
+        using MultipartFormDataContent body = [];
+
+        if (hasRequest)
+            body.Add(new StringContent("""{"prompt":"a car"}""", Encoding.UTF8, "application/json"), "request");
+
+        for (int number = 0; number < photos; number++)
+            body.Add(new ByteArrayContent(Photo(64, 64)), "photo", "p.png");
+
+        using HttpResponseMessage response = await http.PutAsync($"/drawings/{Guid.NewGuid()}", body);
+        JsonNode refusal = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+
+        Assert.Equal((HttpStatusCode.BadRequest, RefusalTypes.Arguments), (response.StatusCode, refusal["type"]!.GetValue<string>()));
+        Assert.Contains("'photo'", refusal["hint"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    private static async Task<ImageryRefusal> RefusalOf(Func<Task> ask) => (await Assert.ThrowsAsync<ImageryException>(ask)).Refusal;
+
+    /// <summary>A photo that is dark all over: what is white on its sheet is not of the photo.</summary>
+    private byte[] Photo(int width, int height) => File.ReadAllBytes(_folder.WriteScene("photo.png", width, height, new SKRectI(0, 0, width, height)));
+}

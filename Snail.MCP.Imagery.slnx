@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Mcp/Snail.MCP.Imagery.csproj" />
+  <Project Path="src/Server/Snail.Imagery.Server.csproj" />
+  <Project Path="tests/Snail.MCP.Imagery.Tests/Snail.MCP.Imagery.Tests.csproj" />
+  <Project Path="tests/Snail.Imagery.Server.Tests/Snail.Imagery.Server.Tests.csproj" />
+  <Project Path="benchmarks/Snail.MCP.Imagery.Benchmarks.csproj" />
+</Solution>

@@ -1,0 +1,25 @@
+<Project Sdk="Snail.Sdk">
+
+  <!-- The server hosted in memory, as a client reaches it: its tests talk to it through the library itself. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Server/Snail.Imagery.Server.csproj" />
+  </ItemGroup>
+
+  <!-- Networks that take and give what the real ones do and find what is dark; make.py beside them writes them. -->
+  <ItemGroup>
+    <None Include="../Networks/*.onnx" LinkBase="Networks" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Networks/*.cs" LinkBase="Networks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

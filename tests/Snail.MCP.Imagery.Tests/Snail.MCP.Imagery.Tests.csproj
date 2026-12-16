@@ -1,0 +1,27 @@
+<Project Sdk="Snail.Sdk.Mcp">
+
+  <!-- A test project of a server: Snail.Sdk.Mcp gives it Snail.Sdk.Mcp.Testing, the contract and the guard rules. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="ModelContextProtocol" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mcp/Snail.MCP.Imagery.csproj" />
+    <!-- The server behind, started as a program too: the tools are tested against it and not against a stand-in. -->
+    <ProjectReference Include="../../src/Server/Snail.Imagery.Server.csproj" />
+  </ItemGroup>
+
+  <!-- Networks that take and give what the real ones do and find what is dark; make.py beside them writes them. -->
+  <ItemGroup>
+    <None Include="../Networks/*.onnx" LinkBase="Networks" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Networks/*.cs" LinkBase="Networks" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

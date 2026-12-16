@@ -1,0 +1,8 @@
+{
+  "families": [
+    { "type": "DiagnosticsTools", "slug": "diagnostics", "title": "Diagnostics" },
+    { "type": "PictureTools", "slug": "pictures", "title": "Pictures" },
+    { "type": "CutoutTools", "slug": "cutouts", "title": "Cutouts" },
+    { "type": "ModelTools", "slug": "models", "title": "Models" }
+  ]
+}

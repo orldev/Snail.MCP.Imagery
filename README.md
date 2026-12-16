@@ -1,0 +1,153 @@
+# Snail.MCP.Imagery
+
+Draws pictures and takes backgrounds away on a Mac of your own. Two programs:
+
+- **`snail-imagery-server`** (`src/Server`) runs on the Mac with the models. It keeps one line of work for every
+  project and does one thing at a time: draws from words or from photos through [mflux](https://github.com/filipstrand/mflux), cuts out through
+  [ONNX Runtime](https://onnxruntime.ai). It answers over HTTP.
+- **`s3l-mcp-imagery`** (`src/Mcp`) runs beside the agent. It asks the server and saves the pictures as files here.
+
+Other programs use the server through its C# client,
+[Snail.Toolkit.Imagery](https://github.com/orldev/Snail.Toolkit.Imagery), or through plain HTTP.
+
+## The tools
+
+`imagery_generate` draws and saves. `imagery_remove_background` cuts the subject of a picture out, or the things inside
+boxes, with masks when asked. `imagery_models` lists the models, what each is for and who uses it, `imagery_model_install` downloads
+one to the server and `imagery_model_remove` deletes it. `imagery_diagnose` says whether the server answers. Their
+parameters: [docs/reference/tools](docs/reference/tools/index.md), written from the server itself.
+
+```bash
+dotnet publish src/Mcp -c Release -r osx-arm64 -p:SnailMcpInstall=true    # ~/.s3l-mcp/Snail.MCP.Imagery/current
+```
+
+The settings stand in `~/.config/s3l-mcp-imagery/config.json`, readable by its owner alone, or in the variables
+`SNAIL_MCP_IMAGERY_ADDRESS` and `SNAIL_MCP_IMAGERY_API_KEY`:
+
+```json
+{ "Address": "http://mini:11540", "ApiKey": "the key the server gave this client" }
+```
+
+## The server
+
+It needs a Mac with Apple silicon and mflux (`uv tool install mflux`). It downloads a model only when a client that may
+manage models asks for it. It does not run in Docker: there the graphics chip is out of reach.
+
+```bash
+dotnet publish src/Server -c Release -r osx-arm64 -o <folder>
+SNAIL_IMAGERY_SETTINGS=~/.snail-imagery/settings.json <folder>/snail-imagery-server
+```
+
+Make a key for each client. The client keeps the key, the server keeps only its hash:
+
+```bash
+key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
+```
+
+```json
+{
+  "Urls": "http://127.0.0.1:11540",
+  "Imagery": {
+    "Clients": [
+      { "Name": "laptop", "KeyHash": "…64 hex digits…", "CanManageModels": true },
+      { "Name": "folio", "KeyHash": "…64 hex digits…" }
+    ],
+    "Neighbours": [ { "Name": "Cookbook", "Models": [ "flux2-klein-4b" ] } ]
+  }
+}
+```
+
+| Setting of `Imagery` | What it is | Unless set |
+| --- | --- | --- |
+| `Clients` | who may ask: `Name` and `KeyHash` each, and `CanManageModels` for a key that installs and removes models | none, and the server does not start |
+| `Neighbours` | programs that run the same weights past the server: `Name` and `Models` each | none |
+| `DataFolder` | the line, the pictures to cut from and the finished ones | `~/.snail-imagery` |
+| `ProgramsFolder` | the folder of mflux's programs, with `hf` beside them | `~/.local/share/uv/tools/mflux/bin` |
+| `ModelsFolder` | the Hugging Face cache | `~/.cache/huggingface/hub` |
+| `SpareBytes` | what an installation leaves free on the disk | 20 GB |
+| `DefaultModel` | the model that draws from words alone when a request names none | `flux2-klein-4b` |
+| `DefaultEditingModel` | the same for drawing from photos | `qwen-image-edit-2511` |
+| `DefaultSubjectModel` | the same for cutting out the subject | `birefnet` |
+| `DefaultBoxesModel` | the same for cutting out by boxes | `sam-vit-b` |
+| `WorkTimeout` | the longest one drawing from words or one cutout may take | 10 minutes |
+| `EditingTimeout` | the longest each picture of a drawing from photos may take | 30 minutes |
+| `KeptFor` | how long finished pictures are kept | a day |
+| `MostUnfinished` | unfinished drawings and cutouts of one client | 50 |
+
+The server speaks plain HTTP and listens on the loopback address unless `Urls` says otherwise: put TLS in front of it
+before it is reached from outside.
+
+### Its addresses
+
+Every address but `/health` needs `Authorization: Bearer <key>`. A client sees its own work and nobody else's.
+
+| Address | What it does |
+| --- | --- |
+| `PUT /drawings/{id}` | asks for a drawing under an id (a GUID) the client picks; the same again finds the first one. JSON to draw from words; a form to draw from photos: `request` (JSON) and 1 to 3 files `photo`, each within the limits of a picture to cut |
+| `GET /drawings/{id}?wait=50` | where it stands; holds the answer up to `wait` seconds until that changes |
+| `GET /drawings/{id}/pictures/{n}` | a picture, PNG; with `/preview` a small JPEG |
+| `DELETE /drawings/{id}` | removes it: out of the line, off the engine or off the disk |
+| `PUT /cutouts/{id}` | asks for a cutout: a form of two parts, `request` (JSON) and `picture` (PNG, JPEG or WebP, up to 50 MB and 50 megapixels) |
+| `GET /cutouts/{id}?wait=50` | where it stands, the same way |
+| `GET /cutouts/{id}/silhouettes/{n}` | a thing on transparency, PNG; `/mask` is its grey mask, `/preview` a small JPEG |
+| `DELETE /cutouts/{id}` | removes it, the same way |
+| `GET /models` | the models, installed or not: their size, how far an installation is, who uses them |
+| `GET /models/{name}?wait=50` | one model; holds the answer up to `wait` seconds until its installation ends |
+| `PUT /models/{name}` | downloads it; the same again finds the download under way |
+| `DELETE /models/{name}` | deletes it or stops its download; one others use needs `?evenIfUsed=true` |
+| `GET /status` | version, engine, how many wait, free disk space |
+| `GET /health` | `ok` while the server runs |
+
+```bash
+curl -X PUT "$address/drawings/$(uuidgen)" -H "Authorization: Bearer $key" -d '{"prompt": "a lemon on a blue plate"}'
+
+curl -X PUT "$address/drawings/$(uuidgen)" -H "Authorization: Bearer $key" \
+  -F 'request={"prompt": "The car of the first photo on the road of the second"};type=application/json' -F photo=@car.jpg -F photo=@road.jpg
+
+curl -X PUT "$address/cutouts/$(uuidgen)" -H "Authorization: Bearer $key" \
+  -F 'request={"boxes": [{"left": 0.3, "top": 0.2, "right": 0.5, "bottom": 0.4}]};type=application/json' -F picture=@car.jpg
+```
+
+`width` and `height` may be left out: from words alone a side is then 1024, from photos the picture keeps the shape of the
+first one. A photo of another shape than the picture is laid on a white sheet of that shape: mflux would stretch it.
+
+Without boxes the subject of the picture is cut out; with them each box gives a silhouette under its number, unless
+there is nothing in it. `coverage` says how much of the box is filled and `sureness` how sure the model is. Every file is
+as large as the picture, turned the right way up.
+
+An error is always `{"error": …, "hint": …, "type": …}`. The line survives a restart: work that was in the middle
+is done again, and given up after three deaths of the server. Prompts and pictures are never written to the log.
+
+### Its models
+
+| Name | Model | For | License | On the disk |
+| --- | --- | --- | --- | --- |
+| `flux2-klein-4b` | FLUX.2 klein 4B | drawing | Apache-2.0 | 16 GB |
+| `z-image-turbo` | Z-Image Turbo | drawing | Apache-2.0 | 33 GB |
+| `qwen-image-edit-2511` | Qwen-Image-Edit 2511 with the 8-step Lightning adapter | drawing from photos | Apache-2.0 | 59 GB |
+| `birefnet` | BiRefNet | the subject | MIT | 1 GB |
+| `birefnet-lite` | BiRefNet lite, faster and rougher | the subject | MIT | 0.2 GB |
+| `sam-vit-b` | Segment Anything ViT-B | boxes | Apache-2.0 | 0.4 GB |
+
+A model has to be installed before it is used, the default ones too: `PUT /models/birefnet`.
+
+Drawing from photos is slow and large: on an M5 Pro with 64 GB one picture of a megapixel from one photo took 5 minutes and
+16 seconds and 63 GB at its peak. Nothing else of the line is done meanwhile, and more photos and more pixels take longer.
+
+The weights lie in the Hugging Face cache of the Mac, which other programs use too. The server sees who draws through
+it; the programs that take the files past it have to be named in `Neighbours`. A model is not removed while work
+waits for it. It takes `evenIfUsed` when a neighbour runs it, when another client used it within 30 days, or when it is
+a default one. Nothing is ever removed by itself.
+
+Downloading and deleting is done by `hf`, the program of Hugging Face that comes with mflux: models share files in the
+cache, and it knows which are still needed. The catalog holds each model to one revision. For those that draw
+it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `ModelCatalog` before updating.
+
+Cutting out runs in a process of its own, `snail-imagery-server cut <folder>`, which the server starts for each cutout:
+a network takes more than 10 GB for a few seconds, and only the end of a process gives all of it back.
+
+## Building
+
+Built on [Snail.Sdk](https://github.com/orldev/Snail.Sdk): the rules, the dotnet tool package, publishing into
+`~/.s3l-mcp`, the shared workflows. The client library comes from `packages/` until it is released. The tests start
+both programs; `SNAIL_IMAGERY_SERVER` and `SNAIL_IMAGERY_HTTP_SERVER` name published ones to test instead.

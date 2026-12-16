@@ -1,0 +1,263 @@
+[
+  {
+    "name": "imagery_diagnose",
+    "description": "Say what state this server is in and whether the Imagery server behind it answers: its version, the program that draws, whether it is busy, how many works wait and how much disk is free. Changes nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_generate",
+    "description": "Draw pictures from words on the Imagery server and save them as PNG files on this machine. Answers with the paths\nand a small copy of each picture to look at; a file that is already there is never written over, the next free\nname is taken. The work of all projects waits in one line, and each picture takes the graphics chip a while, so\nthis is a job: past the wait it answers with the running job, whose resource job://imagery/generate/\u003Cid\u003E carries\nthe result once it ends. Draw variants with count, then repeat the chosen one at another size or prompt by its seed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "description": "The picture in words, up to 8000 characters: the subject, the setting, the light, the style. Say what is there, not what is not: the model has no negative prompt.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The absolute path of the .png file to save to, such as /Users/me/pictures/lemon.png; its folder is made when there is none. Several pictures become lemon.png, lemon-2.png and so on.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels: a multiple of 16 from 256 to 2048; 1024 when not given.",
+          "type": "integer",
+          "default": 1024
+        },
+        "height": {
+          "description": "Height in pixels: a multiple of 16 from 256 to 2048; 1024 when not given.",
+          "type": "integer",
+          "default": 1024
+        },
+        "count": {
+          "description": "How many pictures of the same prompt, 1 to 8, each from a seed of its own; 1 when not given.",
+          "type": "integer",
+          "default": 1
+        },
+        "seeds": {
+          "description": "The seeds to draw from, one picture each, up to 8: the same seed, prompt, size, steps and model draw the same picture again. New ones are picked when not given.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          },
+          "default": null
+        },
+        "steps": {
+          "description": "Steps of the model, 1 to 50; the model\u0027s own number when not given, which is right for a distilled model.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed with the purpose drawing; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "urgency": {
+          "description": "Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given.",
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "default": "high"
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "prompt",
+        "file"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_remove_background",
+    "description": "Cut things out of a picture on this machine: take the background away and save what is left as a PNG on\ntransparency, as large as the picture. Without boxes the subject of the picture is cut out; with boxes the thing\ninside each, one file per box. Answers with the paths and a small copy of each on a checkerboard: look at the\nedges before calling it good. The picture itself stays as it is, and no file is written over. The Imagery server\ndoes the work in the line all projects share, so this is a job: past the wait it answers with the running job,\nwhose resource job://imagery/cutout/\u003Cid\u003E carries the result once it ends.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "picture": {
+          "description": "The absolute path of the PNG, JPEG or WebP file to cut from, up to 50 MB and 50 megapixels.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The absolute path of the .png file to save to, such as /Users/me/pictures/lemon-cut.png; its folder is made when there is none. Several boxes become lemon-cut.png, lemon-cut-2.png and so on.",
+          "type": "string"
+        },
+        "boxes": {
+          "description": "Boxes drawn close around the things to cut out, up to 16, each {left, top, right, bottom} as shares of the picture\u0027s width and height from 0 to 1; the subject of the picture when not given. Use them for parts, such as the windows of a car, or when the subject found is the wrong one.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "left": {
+                "type": "number"
+              },
+              "top": {
+                "type": "number"
+              },
+              "right": {
+                "type": "number"
+              },
+              "bottom": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "left",
+              "top",
+              "right",
+              "bottom"
+            ]
+          },
+          "default": null
+        },
+        "withMask": {
+          "description": "Save a mask beside each file too, lemon-cut-mask.png: grey, white where the thing is; false when not given.",
+          "type": "boolean",
+          "default": false
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed, of the purpose subject without boxes or boxes with them; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "urgency": {
+          "description": "Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given.",
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "default": "high"
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "picture",
+        "file"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_models",
+    "description": "List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures\nfrom words, editing photos, cutting out the subject, or cutting out things in boxes), its license, what it takes\non the server\u0027s disk, how far an installation is, when it last worked, for which projects (usedBy) and which\nprograms run the same files past the server (sharedWith). No tool here edits photos yet. Changes nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_model_install",
+    "description": "Download a model to the Imagery server, so calls can name it. Up to gigabytes that take minutes, so this is a\njob: past the wait it answers with the running job, whose resource job://imagery/install/\u003Cid\u003E carries the result once\nit ends. The download goes on at the server whatever happens to this call, and asking for the same model again\njoins it. imagery_model_remove stops it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of a model imagery_models lists; its bytes say what it will take on the server\u0027s disk.",
+          "type": "string"
+        },
+        "wait": {
+          "description": "Seconds to wait for the download before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_model_remove",
+    "description": "Delete a model from the Imagery server\u0027s disk, or stop its download. A model others use is refused with type\ninUse and their names: show them to the person and ask before anything else. A removed model has to be downloaded\nagain before anybody works with it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The name of the model to delete, as imagery_models lists it.",
+          "type": "string"
+        },
+        "evenIfUsed": {
+          "description": "Delete it although others use it, which breaks them until it is installed again; true only after a person has seen who they are and said so, false when not given.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  }
+]
