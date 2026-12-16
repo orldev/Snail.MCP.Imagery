@@ -154,7 +154,7 @@ internal sealed class ModelDesk(
 
         return unfinished == 0
             ? null
-            : InUse($"{unfinished} drawings or cutouts with the model '{model.Name}' are not finished.", "Wait for them to finish, or remove them first.");
+            : InUse($"{unfinished} pieces of work with the model '{model.Name}' are not finished.", "Wait for them to finish, or remove them first.");
     }
 
     private List<string> UsersOf(string client, KnownModel model)

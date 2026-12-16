@@ -18,7 +18,7 @@ internal sealed record WeightPart(string Repository, string Revision, IReadOnlyL
 /// <summary>A model this server knows how to run.</summary>
 internal sealed record KnownModel
 {
-    /// <summary>The name a request gives it; for a model that draws, mflux's too.</summary>
+    /// <summary>The name a request gives it; for a model that runs in mflux, its name there too.</summary>
     public required string Name { get; init; }
 
     /// <summary>The name people know it by.</summary>
@@ -34,7 +34,7 @@ internal sealed record KnownModel
     public required string Repository { get; init; }
 
     /// <summary>The revision of the repository it is run with.</summary>
-    /// <remarks>mflux 0.24.0 holds each model to one revision and does not look at another, so those that draw change with mflux.</remarks>
+    /// <remarks>mflux 0.24.0 holds each model to one revision and does not look at another, so those that run in it change with mflux.</remarks>
     public required string Revision { get; init; }
 
     /// <summary>What of the repository it needs: files, and folders that end with /*.</summary>
@@ -145,6 +145,17 @@ internal static class ModelCatalog
             Revision = "b92183597342f7380fbf534b41967695f3febb74",
             Files = ["inpaint/sam_vit_b_01ec64.encoder.onnx", "inpaint/sam_vit_b_01ec64.decoder.onnx"],
             Bytes = 375_717_880
+        },
+        new()
+        {
+            Name = "seedvr2-3b",
+            Title = "SeedVR2 3B",
+            Purpose = ModelPurpose.Enlarging,
+            License = "Apache-2.0",
+            Repository = "numz/SeedVR2_comfyUI",
+            Revision = "09ced71023636e9bc8cdf9cdecfb2625d1e691e8",
+            Files = ["seedvr2_ema_3b_fp16.safetensors", "ema_vae_fp16.safetensors"],
+            Bytes = 7_284_343_622
         }
     ];
 

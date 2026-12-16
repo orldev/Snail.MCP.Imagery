@@ -1,5 +1,5 @@
 using System.Globalization;
-using Snail.Toolkit.Imagery.Drawings;
+using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server;
 
@@ -15,10 +15,10 @@ internal static class Waits
 
         bool isNumber = double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double seconds);
 
-        return isNumber && seconds >= 0 && seconds <= DrawingLimits.MostWait.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
+        return isNumber && seconds >= 0 && seconds <= ImageryLimits.MostWait.TotalSeconds ? TimeSpan.FromSeconds(seconds) : null;
     }
 
     /// <summary>Why <paramref name="text"/> is not such a time.</summary>
     public static Refused ProblemOf(string? text) =>
-        Refusals.Arguments($"wait is '{text}'.", $"It is seconds, from 0 to {DrawingLimits.MostWait.TotalSeconds}.");
+        Refusals.Arguments($"wait is '{text}'.", $"It is seconds, from 0 to {ImageryLimits.MostWait.TotalSeconds}.");
 }

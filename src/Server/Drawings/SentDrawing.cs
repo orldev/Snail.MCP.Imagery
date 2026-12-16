@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
-using Snail.Toolkit.Imagery.Cutouts;
+using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
 namespace Snail.Imagery.Server.Drawings;
@@ -33,7 +33,7 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
         }
         catch (BadHttpRequestException failure)
         {
-            return (null, Refusals.Arguments(failure.Message, $"JSON is at most 128 KB, and a photo in a form {CutoutLimits.MostBytes} bytes.", failure.StatusCode));
+            return (null, Refusals.Arguments(failure.Message, $"JSON is at most 128 KB, and a photo in a form {ImageryLimits.MostPictureBytes} bytes.", failure.StatusCode));
         }
         catch (InvalidDataException failure)
         {
@@ -56,7 +56,7 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
     private static async Task<(SentDrawing? Sent, Refused? Refused)> OfFormAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
-            limit.MaxRequestBodySize = (long)DrawingLimits.MostPhotos * CutoutLimits.MostBytes + MostWordsBytes;
+            limit.MaxRequestBodySize = (long)DrawingLimits.MostPhotos * ImageryLimits.MostPictureBytes + MostWordsBytes;
 
         IFormCollection form = await request.ReadFormAsync(cancellationToken);
         IReadOnlyList<IFormFile> photos = form.Files.GetFiles(PhotoPart);
@@ -64,8 +64,8 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
         if (photos.Count is 0 or > DrawingLimits.MostPhotos)
             return (null, Refusals.Arguments($"The body has {photos.Count} files '{PhotoPart}'; it has 1 to {DrawingLimits.MostPhotos}.", HowToSend));
 
-        if (photos.Any(photo => photo.Length > CutoutLimits.MostBytes))
-            return (null, Refusals.Arguments($"A photo is larger than {CutoutLimits.MostBytes} bytes.", "Send a smaller one.", StatusCodes.Status413PayloadTooLarge));
+        if (photos.Any(photo => photo.Length > ImageryLimits.MostPictureBytes))
+            return (null, Refusals.Arguments($"A photo is larger than {ImageryLimits.MostPictureBytes} bytes.", "Send a smaller one.", StatusCodes.Status413PayloadTooLarge));
 
         string? words = form[RequestPart];
         DrawingRequest? drawing = string.IsNullOrWhiteSpace(words) ? null : JsonSerializer.Deserialize(words, ServerJson.Default.DrawingRequest);

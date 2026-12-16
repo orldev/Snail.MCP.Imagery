@@ -1,5 +1,3 @@
-using System.Text.Json;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Access;
 using Snail.Imagery.Server.Configuration;
@@ -13,21 +11,14 @@ namespace Snail.Imagery.Server.Cutouts;
 /// <summary>/cutouts: sending a picture to cut out of, following it, reading its silhouettes and removing it.</summary>
 internal static class CutoutEndpoints
 {
-    /// <summary>What the body takes beside the picture: the request and the borders of the parts.</summary>
-    private const long MostWordsBytes = 64 * 1024;
-
-    private const string RequestPart = "request";
-
-    private const string PicturePart = "picture";
-
-    private const string HowToSend = "Send multipart/form-data: the file as the part 'picture' and, when there is more to say, JSON as the part 'request'.";
+    private const string Example = """{"boxes": [{"left": 0.1, "top": 0.2, "right": 0.5, "bottom": 0.6}]}""";
 
     extension(IEndpointRouteBuilder endpoints)
     {
         /// <summary>The addresses of cutouts.</summary>
         public IEndpointRouteBuilder MapCutouts()
         {
-            endpoints.MapPut("/cutouts/{id:guid}", AskAsync).WithMetadata(new BodyLimit(CutoutLimits.MostBytes + MostWordsBytes));
+            endpoints.MapPut("/cutouts/{id:guid}", AskAsync).WithMetadata(SentPictures.Limit);
             endpoints.MapGet("/cutouts/{id:guid}", FindAsync);
             endpoints.MapDelete("/cutouts/{id:guid}", Remove);
             endpoints.MapGet("/cutouts/{id:guid}/silhouettes/{number:int}", ReadCutout);
@@ -47,21 +38,23 @@ internal static class CutoutEndpoints
         IOptions<ServerSettings> settings,
         CancellationToken cancellationToken)
     {
-        (CutoutRequest? cutout, IFormFile? file, Refused? unread) = await PartsOfAsync(request, cancellationToken);
+        (SentPicture<CutoutRequest>? sent, Refused? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.CutoutRequest, Example, cancellationToken);
 
-        if (cutout is null || file is null)
+        if (sent is null)
             return unread!.ToResult();
+
+        CutoutRequest cutout = sent.Request;
 
         if (CutoutRules.ProblemOf(cutout) is { } problem)
             return problem.ToResult();
 
-        string taken = await pictures.TakeInAsync(file, cancellationToken);
+        string taken = await pictures.TakeInAsync(sent.File, cancellationToken);
 
         try
         {
             SourcePicture? source = SourcePicture.Of(taken);
 
-            if (CutoutRules.ProblemOf(source) is { } unfit)
+            if (SourcePicture.ProblemOf(source) is { } unfit)
                 return unfit.ToResult();
 
             KnownModel model = ModelCatalog.Find(cutout.Model ?? settings.Value.DefaultFor(CutoutRules.PurposeOf(cutout)))!;
@@ -108,41 +101,4 @@ internal static class CutoutEndpoints
 
         return PictureFolders.ResultOf(isFound ? pictures.Find(id, number, kind) : null, kind) ?? Refusals.NoSilhouette.ToResult();
     }
-
-    /// <remarks>Read here rather than bound: a body that does not bind is answered with an empty 400, and nobody can act on that.</remarks>
-    private static async Task<(CutoutRequest? Request, IFormFile? File, Refused? Refused)> PartsOfAsync(HttpRequest request, CancellationToken cancellationToken)
-    {
-        if (!request.HasFormContentType)
-            return (null, null, Refusals.Arguments("The body is not a form.", HowToSend));
-
-        try
-        {
-            IFormCollection form = await request.ReadFormAsync(cancellationToken);
-
-            if (form.Files.GetFile(PicturePart) is not { } file)
-                return (null, null, Refusals.Arguments($"The body has no file '{PicturePart}'.", HowToSend));
-
-            string? words = form[RequestPart];
-            CutoutRequest? cutout = string.IsNullOrWhiteSpace(words) ? new CutoutRequest() : JsonSerializer.Deserialize(words, ServerJson.Default.CutoutRequest);
-
-            return cutout is null
-                ? (null, null, Refusals.Arguments($"The part '{RequestPart}' is null.", "Leave it out to cut out the subject of the picture."))
-                : (cutout, file, null);
-        }
-        catch (JsonException failure)
-        {
-            return (null, null, Refusals.Arguments($"The part '{RequestPart}' is not a cutout: {failure.Message}", "Send JSON such as {\"boxes\": [{\"left\": 0.1, \"top\": 0.2, \"right\": 0.5, \"bottom\": 0.6}]}."));
-        }
-        catch (BadHttpRequestException failure)
-        {
-            return (null, null, Refusals.Arguments(failure.Message, $"The picture is at most {CutoutLimits.MostBytes} bytes.", failure.StatusCode));
-        }
-        catch (InvalidDataException failure)
-        {
-            return (null, null, Refusals.Arguments($"The form cannot be read: {failure.Message}", HowToSend));
-        }
-    }
-
-    /// <summary>The largest body of one address, in place of the server's own.</summary>
-    private sealed record BodyLimit(long? MaxRequestBodySize) : IRequestSizeLimitMetadata;
 }

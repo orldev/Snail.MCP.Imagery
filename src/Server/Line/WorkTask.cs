@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Snail.Imagery.Server.Cutouts;
 using Snail.Imagery.Server.Drawings;
+using Snail.Imagery.Server.Enlargements;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Line;
@@ -9,6 +10,7 @@ namespace Snail.Imagery.Server.Line;
 /// <remarks>Kept in the line as JSON that names its kind, so a new kind of work needs no column of its own.</remarks>
 [JsonDerivedType(typeof(DrawingTask), "drawing")]
 [JsonDerivedType(typeof(CutoutTask), "cutout")]
+[JsonDerivedType(typeof(EnlargementTask), "enlargement")]
 internal abstract record WorkTask
 {
     /// <summary>Whether somebody waits for it.</summary>

@@ -5,6 +5,7 @@ using ModelContextProtocol.Protocol;
 using Snail.Sdk.Mcp.Hosting.Jobs;
 using Snail.Sdk.Mcp.JobClient;
 using Snail.Sdk.Mcp.Testing;
+using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -63,7 +64,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
         IList<McpClientTool> listed = await client.ListToolsAsync();
         JsonElement parameters = listed.Single(tool => tool.Name == "imagery_remove_background").ProtocolTool.InputSchema.GetProperty("properties");
 
-        Assert.Contains($"up to {CutoutLimits.MostBytes / 1_000_000} MB and {CutoutLimits.MostPixels / 1_000_000} megapixels", Said(parameters, "picture"), StringComparison.Ordinal);
+        Assert.Contains($"up to {ImageryLimits.MostPictureBytes / 1_000_000} MB and {ImageryLimits.MostPicturePixels / 1_000_000} megapixels", Said(parameters, "picture"), StringComparison.Ordinal);
         Assert.Contains($"up to {CutoutLimits.MostBoxes},", Said(parameters, "boxes"), StringComparison.Ordinal);
     }
 

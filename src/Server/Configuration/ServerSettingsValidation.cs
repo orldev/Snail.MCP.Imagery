@@ -14,7 +14,8 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
         (nameof(ServerSettings.DefaultModel), ModelPurpose.Drawing),
         (nameof(ServerSettings.DefaultEditingModel), ModelPurpose.Editing),
         (nameof(ServerSettings.DefaultSubjectModel), ModelPurpose.Subject),
-        (nameof(ServerSettings.DefaultBoxesModel), ModelPurpose.Boxes)
+        (nameof(ServerSettings.DefaultBoxesModel), ModelPurpose.Boxes),
+        (nameof(ServerSettings.DefaultEnlargingModel), ModelPurpose.Enlarging)
     ];
 
     /// <inheritdoc/>

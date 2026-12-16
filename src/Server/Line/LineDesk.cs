@@ -12,7 +12,7 @@ namespace Snail.Imagery.Server.Line;
 /// <param name="Refused">Why not; null when it was accepted.</param>
 internal sealed record Asked(PlacedWork? Placed, bool IsNew = false, Refused? Refused = null);
 
-/// <summary>Where drawings and cutouts are asked for, looked up and removed, and where the worker takes the next one.</summary>
+/// <summary>Where work is asked for, looked up and removed, and where the worker takes the next one.</summary>
 /// <remarks>
 /// Taking work and removing it happen under one lock: what is removed while the worker takes it is either not taken or
 /// stopped, never done for nobody.
@@ -215,7 +215,7 @@ internal sealed class LineDesk(LineStore store, PictureFolders pictures, ModelSh
         if (IsOf(client, known) && known.Task.IsAskedLike(task))
             return new Asked(Placed(known));
 
-        ImageryRefusal reason = new("This id already names different work.", "Give every drawing and every cutout an id of its own.", RefusalTypes.Conflict);
+        ImageryRefusal reason = new("This id already names different work.", "Give every piece of work an id of its own.", RefusalTypes.Conflict);
 
         return new Asked(null, Refused: new Refused(StatusCodes.Status409Conflict, reason));
     }
@@ -234,7 +234,7 @@ internal sealed class LineDesk(LineStore store, PictureFolders pictures, ModelSh
         if (unfinished < settings.Value.MostUnfinished)
             return null;
 
-        ImageryRefusal tooMany = new($"{unfinished} drawings and cutouts of this client are not finished, and that is the most it may have.", "Wait for some to finish, or remove those nobody needs.", RefusalTypes.TooMany);
+        ImageryRefusal tooMany = new($"{unfinished} pieces of work of this client are not finished, and that is the most it may have.", "Wait for some to finish, or remove those nobody needs.", RefusalTypes.TooMany);
 
         return new Refused(StatusCodes.Status429TooManyRequests, tooMany);
     }

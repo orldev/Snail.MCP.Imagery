@@ -35,17 +35,27 @@ internal static class Refusals
         StatusCodes.Status404NotFound,
         new ImageryRefusal("The cutout has no such silhouette.", "Its report lists the silhouettes it has by number, once it is cut; a box with nothing in it has none.", RefusalTypes.NotFound));
 
+    /// <summary>No such enlargement for this client; one of another client reads the same.</summary>
+    public static Refused NoEnlargement { get; } = new(
+        StatusCodes.Status404NotFound,
+        new ImageryRefusal("There is no such enlargement.", "It was never asked for, was removed, or its keeping time is over.", RefusalTypes.NotFound));
+
+    /// <summary>The enlargement has no picture.</summary>
+    public static Refused NoLargerPicture { get; } = new(
+        StatusCodes.Status404NotFound,
+        new ImageryRefusal("The enlargement has no picture.", "It has one once its report says it is enlarged.", RefusalTypes.NotFound));
+
     /// <summary>No such address.</summary>
     public static Refused NoAddress { get; } = new(
         StatusCodes.Status404NotFound,
-        new ImageryRefusal("The server has no such address.", "The addresses are /drawings/{id}, /cutouts/{id}, /models, /models/{name}, /status and /health.", RefusalTypes.Arguments));
+        new ImageryRefusal("The server has no such address.", "The addresses are /drawings/{id}, /cutouts/{id}, /enlargements/{id}, /models, /models/{name}, /status and /health.", RefusalTypes.Arguments));
 
     /// <summary>The key is missing or unknown.</summary>
     public static Refused NoKey { get; } = new(
         StatusCodes.Status401Unauthorized,
         new ImageryRefusal("The key is missing or unknown.", "Send the key the server gave this client: Authorization: Bearer <key>.", RefusalTypes.Unauthorized));
 
-    /// <summary>The key is known and may only draw and cut out.</summary>
+    /// <summary>The key is known and may not touch the models.</summary>
     public static Refused NoModelManagement { get; } = new(
         StatusCodes.Status403Forbidden,
         new ImageryRefusal("This key may not install or remove models.", "Use a key whose client has CanManageModels set in the server's settings.", RefusalTypes.Forbidden));

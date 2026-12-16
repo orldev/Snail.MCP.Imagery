@@ -25,7 +25,8 @@ public sealed class ModelTests : IDisposable
             ("qwen-image-edit-2511", ModelPurpose.Editing, false, true),
             ("birefnet", ModelPurpose.Subject, false, true),
             ("birefnet-lite", ModelPurpose.Subject, false, false),
-            ("sam-vit-b", ModelPurpose.Boxes, false, true)
+            ("sam-vit-b", ModelPurpose.Boxes, false, true),
+            ("seedvr2-3b", ModelPurpose.Enlarging, false, true)
         ];
 
         Assert.Equal(known, models.Select(model => (model.Name, model.Purpose, model.IsInstalled, model.IsDefault)));

@@ -3,8 +3,8 @@
 Draws pictures and takes backgrounds away on a Mac of your own. Two programs:
 
 - **`snail-imagery-server`** (`src/Server`) runs on the Mac with the models. It keeps one line of work for every
-  project and does one thing at a time: draws from words or from photos through [mflux](https://github.com/filipstrand/mflux), cuts out through
-  [ONNX Runtime](https://onnxruntime.ai). It answers over HTTP.
+  project and does one thing at a time: draws from words or from photos through [mflux](https://github.com/filipstrand/mflux), makes pictures
+  larger through it too, cuts out through [ONNX Runtime](https://onnxruntime.ai). It answers over HTTP.
 - **`s3l-mcp-imagery`** (`src/Mcp`) runs beside the agent. It asks the server and saves the pictures as files here.
 
 Other programs use the server through its C# client,
@@ -61,7 +61,7 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | --- | --- | --- |
 | `Clients` | who may ask: `Name` and `KeyHash` each, and `CanManageModels` for a key that installs and removes models | none, and the server does not start |
 | `Neighbours` | programs that run the same weights past the server: `Name` and `Models` each | none |
-| `DataFolder` | the line, the pictures to cut from and the finished ones | `~/.snail-imagery` |
+| `DataFolder` | the line, the pictures sent and the finished ones | `~/.snail-imagery` |
 | `ProgramsFolder` | the folder of mflux's programs, with `hf` beside them | `~/.local/share/uv/tools/mflux/bin` |
 | `ModelsFolder` | the Hugging Face cache | `~/.cache/huggingface/hub` |
 | `SpareBytes` | what an installation leaves free on the disk | 20 GB |
@@ -69,10 +69,11 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | `DefaultEditingModel` | the same for drawing from photos | `qwen-image-edit-2511` |
 | `DefaultSubjectModel` | the same for cutting out the subject | `birefnet` |
 | `DefaultBoxesModel` | the same for cutting out by boxes | `sam-vit-b` |
-| `WorkTimeout` | the longest one drawing from words or one cutout may take | 10 minutes |
+| `DefaultEnlargingModel` | the same for making pictures larger | `seedvr2-3b` |
+| `WorkTimeout` | the longest one drawing from words, one cutout or one enlargement may take | 10 minutes |
 | `EditingTimeout` | the longest each picture of a drawing from photos may take | 30 minutes |
 | `KeptFor` | how long finished pictures are kept | a day |
-| `MostUnfinished` | unfinished drawings and cutouts of one client | 50 |
+| `MostUnfinished` | unfinished work of one client, of every kind together | 50 |
 
 The server speaks plain HTTP and listens on the loopback address unless `Urls` says otherwise: put TLS in front of it
 before it is reached from outside.
@@ -91,6 +92,10 @@ Every address but `/health` needs `Authorization: Bearer <key>`. A client sees i
 | `GET /cutouts/{id}?wait=50` | where it stands, the same way |
 | `GET /cutouts/{id}/silhouettes/{n}` | a thing on transparency, PNG; `/mask` is its grey mask, `/preview` a small JPEG |
 | `DELETE /cutouts/{id}` | removes it, the same way |
+| `PUT /enlargements/{id}` | asks for a larger picture: a form of two parts, `request` (JSON, `scale` from 2 to 4) and `picture`, within the same limits; the result is at most 4096x4096 pixels |
+| `GET /enlargements/{id}?wait=50` | where it stands, the same way |
+| `GET /enlargements/{id}/picture` | the larger picture, PNG; with `/preview` a small JPEG |
+| `DELETE /enlargements/{id}` | removes it, the same way |
 | `GET /models` | the models, installed or not: their size, how far an installation is, who uses them |
 | `GET /models/{name}?wait=50` | one model; holds the answer up to `wait` seconds until its installation ends |
 | `PUT /models/{name}` | downloads it; the same again finds the download under way |
@@ -106,6 +111,9 @@ curl -X PUT "$address/drawings/$(uuidgen)" -H "Authorization: Bearer $key" \
 
 curl -X PUT "$address/cutouts/$(uuidgen)" -H "Authorization: Bearer $key" \
   -F 'request={"boxes": [{"left": 0.3, "top": 0.2, "right": 0.5, "bottom": 0.4}]};type=application/json' -F picture=@car.jpg
+
+curl -X PUT "$address/enlargements/$(uuidgen)" -H "Authorization: Bearer $key" \
+  -F 'request={"scale": 4};type=application/json' -F picture=@car.jpg
 ```
 
 `width` and `height` may be left out: from words alone a side is then 1024, from photos the picture keeps the shape of the
@@ -114,6 +122,13 @@ first one. A photo of another shape than the picture is laid on a white sheet of
 Without boxes the subject of the picture is cut out; with them each box gives a silhouette under its number, unless
 there is nothing in it. `coverage` says how much of the box is filled and `sureness` how sure the model is. Every file is
 as large as the picture, turned the right way up.
+
+An enlargement keeps the shape of the picture and draws sharper what is in it. What the small picture does not show is
+made up: lettering too small to read becomes other letters. What was transparent comes back on white, and an odd side
+loses its last row.
+
+Pictures are kept for `KeptFor` after the work is finished and then deleted with it, unless the client removes them
+before. What a client sent is deleted as soon as its work is finished. The server looks every ten minutes.
 
 An error is always `{"error": …, "hint": …, "type": …}`. The line survives a restart: work that was in the middle
 is done again, and given up after three deaths of the server. Prompts and pictures are never written to the log.
@@ -128,11 +143,15 @@ is done again, and given up after three deaths of the server. Prompts and pictur
 | `birefnet` | BiRefNet | the subject | MIT | 1 GB |
 | `birefnet-lite` | BiRefNet lite, faster and rougher | the subject | MIT | 0.2 GB |
 | `sam-vit-b` | Segment Anything ViT-B | boxes | Apache-2.0 | 0.4 GB |
+| `seedvr2-3b` | SeedVR2 3B | larger pictures | Apache-2.0 | 7 GB |
 
 A model has to be installed before it is used, the default ones too: `PUT /models/birefnet`.
 
 Drawing from photos is slow and large: on an M5 Pro with 64 GB one picture of a megapixel from one photo took 5 minutes and
 16 seconds and 63 GB at its peak. Nothing else of the line is done meanwhile, and more photos and more pixels take longer.
+
+Making pictures larger, on the same Mac and by the size of the result: 1.7 megapixels took 22 seconds and 10 GB, 7
+megapixels 86 seconds and 12 GB, 16.8 megapixels, which is the most, 209 seconds and 18 GB.
 
 The weights lie in the Hugging Face cache of the Mac, which other programs use too. The server sees who draws through
 it; the programs that take the files past it have to be named in `Neighbours`. A model is not removed while work
@@ -141,7 +160,7 @@ a default one. Nothing is ever removed by itself.
 
 Downloading and deleting is done by `hf`, the program of Hugging Face that comes with mflux: models share files in the
 cache, and it knows which are still needed. The catalog holds each model to one revision. For those that draw
-it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `ModelCatalog` before updating.
+or enlarge it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `ModelCatalog` before updating.
 
 Cutting out runs in a process of its own, `snail-imagery-server cut <folder>`, which the server starts for each cutout:
 a network takes more than 10 GB for a few seconds, and only the end of a process gives all of it back.

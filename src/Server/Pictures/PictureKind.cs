@@ -2,10 +2,10 @@ using System.Globalization;
 
 namespace Snail.Imagery.Server.Pictures;
 
-/// <summary>What a file of a drawing or a cutout holds.</summary>
+/// <summary>What a file that came of work holds.</summary>
 internal enum PictureKind
 {
-    /// <summary>The PNG that was asked for: a drawn picture, or a thing on transparency.</summary>
+    /// <summary>The PNG that was asked for: a drawn or larger picture, or a thing on transparency.</summary>
     Original,
 
     /// <summary>A small JPEG of it.</summary>

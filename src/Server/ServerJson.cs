@@ -4,6 +4,7 @@ using Snail.Imagery.Server.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
+using Snail.Toolkit.Imagery.Enlargements;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server;
@@ -18,6 +19,8 @@ namespace Snail.Imagery.Server;
 [JsonSerializable(typeof(DrawingReport))]
 [JsonSerializable(typeof(CutoutRequest))]
 [JsonSerializable(typeof(CutoutReport))]
+[JsonSerializable(typeof(EnlargementRequest))]
+[JsonSerializable(typeof(EnlargementReport))]
 [JsonSerializable(typeof(IReadOnlyList<ImageryModel>))]
 [JsonSerializable(typeof(ImageryModel))]
 [JsonSerializable(typeof(ImageryStatus))]

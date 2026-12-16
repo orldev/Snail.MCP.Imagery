@@ -57,7 +57,7 @@ internal static class DrawingEndpoints
                 taken.Add(await pictures.TakeInAsync(file, cancellationToken));
                 SourcePicture? photo = SourcePicture.Of(taken[^1]);
 
-                if (DrawingRules.ProblemOfPhoto(taken.Count, photo) is { } unfit)
+                if (SourcePicture.ProblemOf(photo, $"Photo {taken.Count}") is { } unfit)
                     return unfit.ToResult();
 
                 photos.Add(photo!);

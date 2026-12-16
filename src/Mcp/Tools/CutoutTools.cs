@@ -137,8 +137,8 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
 
         long bytes = new FileInfo(picture).Length;
 
-        return bytes > CutoutLimits.MostBytes
-            ? ToolArguments.Failed($"The picture takes {bytes} bytes; the most is {CutoutLimits.MostBytes}.", "Save it smaller or as a JPEG and send that.")
+        return bytes > ImageryLimits.MostPictureBytes
+            ? ToolArguments.Failed($"The picture takes {bytes} bytes; the most is {ImageryLimits.MostPictureBytes}.", "Save it smaller or as a JPEG and send that.")
             : null;
     }
 

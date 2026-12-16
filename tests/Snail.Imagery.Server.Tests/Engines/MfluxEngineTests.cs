@@ -118,6 +118,32 @@ public sealed class MfluxEngineTests : IDisposable
             string.Join(' ', await File.ReadAllLinesAsync(Path.Combine(_pictures, "told"))));
     }
 
+    /// <summary>Without --low-ram mflux takes 53 GB for what needs 10.</summary>
+    [Fact]
+    public async Task Enlarge_APicture_TellsMfluxItsSideAndSparesTheMemory()
+    {
+        _folder.WriteProgram("mflux-upscale-seedvr2", """printf '%s\n' "$@" > told; echo "$HF_HUB_OFFLINE $HF_HUB_CACHE" > where""");
+
+        Enlarged enlarged = await Engine().EnlargeAsync(new EnlargeTask("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
+
+        Assert.Equal(
+            "--model seedvr2-3b --image-path /p/small.png --resolution 1500 --output larger.png --no-exif --low-ram --seed 1",
+            string.Join(' ', await File.ReadAllLinesAsync(Path.Combine(_pictures, "told"))));
+        Assert.Equal($"1 {_folder.Models}", (await File.ReadAllTextAsync(Path.Combine(_pictures, "where"))).Trim());
+        Assert.Equal(Path.Combine(_pictures, "larger.png"), enlarged.File);
+    }
+
+    [Fact]
+    public async Task Enlarge_WhenMfluxFails_GivesItsLastWords()
+    {
+        _folder.WriteProgram("mflux-upscale-seedvr2", "echo 'out of memory' >&2; exit 3");
+
+        Enlarged enlarged = await Engine().EnlargeAsync(new EnlargeTask("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
+
+        Assert.Null(enlarged.File);
+        Assert.Contains("out of memory", enlarged.Failure!.Error, StringComparison.Ordinal);
+    }
+
     private static PaintTask Task(string prompt, params int[] seeds) => new(prompt, ServerFolder.Flux, 640, 256, 4, seeds);
 
     private static bool IsAlive(int id)

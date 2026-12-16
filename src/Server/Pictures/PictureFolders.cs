@@ -6,7 +6,7 @@ using Snail.Toolkit.Imagery.Drawings;
 
 namespace Snail.Imagery.Server.Pictures;
 
-/// <summary>The pictures on the disk: a folder per drawing or cutout with what came of it, and the pictures a piece of work begins with.</summary>
+/// <summary>The pictures on the disk: a folder per piece of work with what came of it, and the pictures a piece of work begins with.</summary>
 internal sealed class PictureFolders
 {
     /// <summary>How long a picture may take to arrive before what is there of it counts as left behind.</summary>
@@ -80,7 +80,7 @@ internal sealed class PictureFolders
     /// <summary>The answer of an endpoint with a file of that kind; null when there is no file.</summary>
     public static IResult? ResultOf(string? file, PictureKind kind) => file is null ? null : TypedResults.PhysicalFile(file, kind.MediaType);
 
-    /// <summary>Takes a drawn file in as a picture of the drawing, with its preview; null when it is not a picture.</summary>
+    /// <summary>Takes a file an engine wrote in as a picture of the work, with its preview; null when it is not a picture.</summary>
     public DrawnPicture? Keep(Guid id, int number, int seed, string drawn)
     {
         using SKBitmap? bitmap = File.Exists(drawn) ? SKBitmap.Decode(drawn) : null;

@@ -6,6 +6,7 @@ using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Cutouts;
 using Snail.Imagery.Server.Drawings;
 using Snail.Imagery.Server.Engines;
+using Snail.Imagery.Server.Enlargements;
 using Snail.Imagery.Server.Line;
 using Snail.Imagery.Server.Models;
 using Snail.Imagery.Server.Pictures;
@@ -30,6 +31,7 @@ internal static class ServerRegistration
             services.TryAddSingleton(TimeProvider.System);
             services.TryAddSingleton<IPaintEngine, MfluxEngine>();
             services.TryAddSingleton<ICutoutEngine, OnnxEngine>();
+            services.TryAddSingleton<IEnlargingEngine, MfluxEngine>();
             services.AddSingleton<ClientKeys>();
             services.AddSingleton<ModelShelf>();
             services.TryAddSingleton<IWeightSource, HuggingFaceHub>();
@@ -40,6 +42,7 @@ internal static class ServerRegistration
             services.AddSingleton<LineDesk>();
             services.AddSingleton<Painter>();
             services.AddSingleton<Cutter>();
+            services.AddSingleton<Enlarger>();
             services.AddHostedService<Worker>();
             services.AddHostedService<Installer>();
             services.AddHostedService<Sweeper>();
@@ -63,6 +66,7 @@ internal static class ServerRegistration
 
             app.MapDrawings();
             app.MapCutouts();
+            app.MapEnlargements();
             app.MapModels();
             app.MapGet("/status", Status);
             app.MapGet("/health", () => TypedResults.Text("ok")).AllowAnonymous();

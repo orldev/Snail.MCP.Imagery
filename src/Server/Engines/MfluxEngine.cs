@@ -8,16 +8,20 @@ using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Engines;
 
-/// <summary>mflux, the MLX port of FLUX: a process of its own per drawing, so its memory is given back when it ends.</summary>
+/// <summary>mflux, the MLX port of FLUX: a process of its own per piece of work, so its memory is given back when it ends.</summary>
 /// <remarks>
 /// The prompt goes through a file: an argument shows in the list of processes to everybody on the Mac, and one that
 /// begins with a dash reads as an option. The hub is offline, so a drawing never begins a download of its own.
 /// </remarks>
-internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf shelf) : IPaintEngine
+internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf shelf) : IPaintEngine, IEnlargingEngine
 {
     private const string PromptFile = "prompt.txt";
 
     private const string PictureName = "drawn";
+
+    private const string EnlargingProgram = "mflux-upscale-seedvr2";
+
+    private const string LargerPicture = "larger.png";
 
     private readonly string _programs = ServerSettings.Resolved(settings.Value.ProgramsFolder);
 
@@ -28,21 +32,16 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
     public async Task<Painted> PaintAsync(PaintTask task, string folder, CancellationToken cancellationToken)
     {
         DrawingHabits habits = task.Model.Drawing ?? throw new InvalidOperationException($"The model '{task.Model.Name}' does not draw.");
-        string program = Path.Combine(_programs, habits.Program);
-
-        if (!File.Exists(program))
-            return Failed($"The program that draws is not at {program}.", $"Install mflux on the server, or set '{ServerSettings.SectionName}:{nameof(ServerSettings.ProgramsFolder)}'.");
-
         string prompt = Path.Combine(folder, PromptFile);
         await File.WriteAllTextAsync(prompt, task.Prompt, cancellationToken);
 
         try
         {
-            ProgramEnd end = await ProgramRun.RunAsync(StartOf(program, habits, task, folder), cancellationToken);
+            ImageryRefusal? failure = await RunAsync(habits.Program, ArgumentsOf(habits, task), folder, cancellationToken);
 
-            return end.ExitCode == 0
+            return failure is null
                 ? new Painted([.. task.Seeds.Select(seed => Path.Combine(folder, FileOf(seed, task.Seeds.Count)))])
-                : Failed($"mflux ended with the exit code {end.ExitCode}: {end.LastWords}", null);
+                : new Painted([], failure);
         }
         finally
         {
@@ -50,32 +49,61 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
         }
     }
 
-    private ProcessStartInfo StartOf(string program, DrawingHabits habits, PaintTask task, string folder)
+    /// <inheritdoc/>
+    /// <remarks>
+    /// With --low-ram: without it mflux keeps every buffer it ever used, 53 GB for a picture that needs 10, and is no
+    /// faster. The side is given in pixels: the form "2x" rounds it to 16 and changes the shape.
+    /// </remarks>
+    public async Task<Enlarged> EnlargeAsync(EnlargeTask task, string folder, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> arguments =
         [
             "--model", task.Model.Name,
-            "--quantize", Text(habits.Bits),
-            "--steps", Text(task.Steps),
-            "--width", Text(task.Width),
-            "--height", Text(task.Height),
-            "--prompt-file", PromptFile,
-            "--output", $"{PictureName}.png",
+            "--image-path", task.Picture,
+            "--resolution", Text(task.ShortSide),
+            "--output", LargerPicture,
             "--no-exif",
-            .. GuidanceOf(habits),
-            .. AdapterOf(task.Model),
-            .. PhotosOf(task),
-            "--seed", .. task.Seeds.Select(Text)
+            "--low-ram",
+            "--seed", Text(task.Seed)
         ];
+        ImageryRefusal? failure = await RunAsync(EnlargingProgram, arguments, folder, cancellationToken);
+
+        return failure is null ? new Enlarged(Path.Combine(folder, LargerPicture)) : new Enlarged(null, failure);
+    }
+
+    /// <summary>Runs one of mflux's programs in <paramref name="folder"/>; null when it did its work, or why it did not.</summary>
+    private async Task<ImageryRefusal?> RunAsync(string name, IReadOnlyList<string> arguments, string folder, CancellationToken cancellationToken)
+    {
+        string program = Path.Combine(_programs, name);
+
+        if (!File.Exists(program))
+            return new ImageryRefusal($"The program of the model is not at {program}.", $"Install mflux on the server, or set '{ServerSettings.SectionName}:{nameof(ServerSettings.ProgramsFolder)}'.", RefusalTypes.Engine);
 
         ProcessStartInfo start = ProgramRun.StartOf(program, arguments);
 
         start.WorkingDirectory = folder;
         start.Environment["HF_HUB_CACHE"] = shelf.Folder;
         start.Environment["HF_HUB_OFFLINE"] = "1";
+        ProgramEnd end = await ProgramRun.RunAsync(start, cancellationToken);
 
-        return start;
+        return end.ExitCode == 0 ? null : new ImageryRefusal($"mflux ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine);
     }
+
+    private IReadOnlyList<string> ArgumentsOf(DrawingHabits habits, PaintTask task) =>
+    [
+        "--model", task.Model.Name,
+        "--quantize", Text(habits.Bits),
+        "--steps", Text(task.Steps),
+        "--width", Text(task.Width),
+        "--height", Text(task.Height),
+        "--prompt-file", PromptFile,
+        "--output", $"{PictureName}.png",
+        "--no-exif",
+        .. GuidanceOf(habits),
+        .. AdapterOf(task.Model),
+        .. PhotosOf(task),
+        "--seed", .. task.Seeds.Select(Text)
+    ];
 
     private static IReadOnlyList<string> GuidanceOf(DrawingHabits habits) => habits.Guidance is { } guidance ? ["--guidance", Text(guidance)] : [];
 
@@ -101,8 +129,6 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
 
         return package?.Name["mflux-".Length..^".dist-info".Length];
     }
-
-    private static Painted Failed(string error, string? hint) => new([], new ImageryRefusal(error, hint, RefusalTypes.Engine));
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
 }

@@ -31,7 +31,7 @@ internal sealed partial class Sweeper(LineDesk desk, TimeProvider time, ILogger<
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Forgot {Count} drawings and cutouts whose keeping time was over")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Forgot {Count} pieces of work whose keeping time was over")]
     private static partial void Swept(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Some files could not be deleted")]

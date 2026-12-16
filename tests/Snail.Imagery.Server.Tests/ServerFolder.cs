@@ -33,6 +33,9 @@ internal sealed class ServerFolder : IDisposable
     /// <summary>The model that finds things in boxes.</summary>
     public static KnownModel Sam { get; } = ModelCatalog.Find("sam-vit-b")!;
 
+    /// <summary>The model that makes pictures larger.</summary>
+    public static KnownModel SeedVr { get; } = ModelCatalog.Find("seedvr2-3b")!;
+
     public string Root { get; } = Directory.CreateTempSubdirectory("imagery-").FullName;
 
     public string Data => Path.Combine(Root, "data");
@@ -51,18 +54,19 @@ internal sealed class ServerFolder : IDisposable
     /// <remarks>The file has the size of the real weights and takes no room: nothing is ever written into it.</remarks>
     public void InstallModel(KnownModel model, long? bytes = null)
     {
-        string transformer = Path.Combine(FolderOf(model), "snapshots", model.Revision, "transformer");
+        string named = model.Files.FirstOrDefault(file => !file.EndsWith("/*", StringComparison.Ordinal)) ?? "transformer/model.safetensors";
+        string link = Path.Combine(FolderOf(model), "snapshots", model.Revision, named);
         string blob = Path.Combine(FolderOf(model), "blobs", "w1");
 
         Directory.CreateDirectory(Path.Combine(Models, "blobs"));
         Directory.CreateDirectory(Path.GetDirectoryName(blob)!);
-        Directory.CreateDirectory(transformer);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
 
         using (FileStream weights = File.Create(WeightsOf(model)))
             weights.SetLength(bytes ?? model.Bytes);
 
         File.CreateSymbolicLink(blob, WeightsOf(model));
-        File.CreateSymbolicLink(Path.Combine(transformer, "model.safetensors"), blob);
+        File.CreateSymbolicLink(link, blob);
     }
 
     /// <summary>Lays the adapter of a model out beside it, as a file of that size that takes no room.</summary>

@@ -4,7 +4,7 @@ using Snail.Toolkit.Imagery.Drawings;
 
 namespace Snail.Imagery.Server.Line;
 
-/// <summary>Where a piece of work stands; its client reads the same in the words of a drawing or a cutout.</summary>
+/// <summary>Where a piece of work stands; its client reads the same in the words of its kind.</summary>
 internal enum WorkState
 {
     /// <summary>Others come before it.</summary>
@@ -20,7 +20,7 @@ internal enum WorkState
     Failed = 3
 }
 
-/// <summary>A drawing or a cutout as the line keeps it: what was asked, every choice made for it, and how it went.</summary>
+/// <summary>A piece of work as the line keeps it: what was asked, every choice made for it, and how it went.</summary>
 internal sealed record Work
 {
     /// <summary>The id the client gave it.</summary>
@@ -62,7 +62,7 @@ internal sealed record PlacedWork(Work Work, int Ahead);
 /// <summary>What a piece of work ended with: pictures, silhouettes, or a failure.</summary>
 internal sealed record WorkOutcome
 {
-    /// <summary>The pictures of a drawing.</summary>
+    /// <summary>The pictures of a drawing, or the one an enlargement made.</summary>
     public IReadOnlyList<DrawnPicture> Pictures { get; set; } = [];
 
     /// <summary>The silhouettes of a cutout.</summary>

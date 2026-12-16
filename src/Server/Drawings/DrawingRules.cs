@@ -1,12 +1,10 @@
 using Snail.Imagery.Server.Models;
-using Snail.Imagery.Server.Pictures;
-using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Drawings;
 
-/// <summary>What a request and its photos have to be to be drawn.</summary>
+/// <summary>What a request has to be to be drawn.</summary>
 internal static class DrawingRules
 {
     /// <summary>Why <paramref name="request"/> cannot be drawn by a model for <paramref name="purpose"/> as it is written; null when it can.</summary>
@@ -30,20 +28,6 @@ internal static class DrawingRules
             return Refusals.Arguments($"steps is {request.Steps}; it is from 1 to {DrawingLimits.MostSteps}.");
 
         return ProblemOfSide("width", request.Width) ?? ProblemOfSide("height", request.Height) ?? ProblemOfSeeds(request.Seeds);
-    }
-
-    /// <summary>Why the photo of that <paramref name="number"/> cannot be drawn from; null when it can.</summary>
-    public static Refused? ProblemOfPhoto(int number, SourcePicture? photo)
-    {
-        if (photo is null)
-            return Refusals.Arguments($"Photo {number} cannot be read.", "Send whole PNG, JPEG or WebP files.");
-
-        if (Math.Min(photo.Width, photo.Height) < CutoutLimits.LeastSide)
-            return Refusals.Arguments($"Photo {number} is {photo.Width}x{photo.Height}; a side is at least {CutoutLimits.LeastSide} pixels.");
-
-        return (long)photo.Width * photo.Height > CutoutLimits.MostPixels
-            ? Refusals.Arguments($"Photo {number} is {photo.Width}x{photo.Height}; the most is {CutoutLimits.MostPixels} pixels.", "Send a smaller one.")
-            : null;
     }
 
     private static Refused? ProblemOfSide(string name, int? side) =>

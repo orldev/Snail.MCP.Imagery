@@ -60,7 +60,7 @@ public sealed class CutoutRefusalTests : IDisposable
     [Fact]
     public async Task Put_APictureTooSmall_IsRefusedForItsArguments()
     {
-        using MultipartFormDataContent body = new() { { Picture(64, CutoutLimits.LeastSide - 1), "picture", "p.png" } };
+        using MultipartFormDataContent body = new() { { Picture(64, ImageryLimits.LeastPictureSide - 1), "picture", "p.png" } };
 
         await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
     }

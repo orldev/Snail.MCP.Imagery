@@ -32,6 +32,9 @@ internal sealed class HostedServer(ServerFolder folder, IPaintEngine engine, par
     /// <summary>What cuts; the real one over the folder's networks when null.</summary>
     public ICutoutEngine? Cutter { get; init; }
 
+    /// <summary>What makes pictures larger; the real one over the folder's programs when null.</summary>
+    public IEnlargingEngine? Enlarger { get; init; }
+
     public T Part<T>() where T : notnull => Services.GetRequiredService<T>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -54,6 +57,9 @@ internal sealed class HostedServer(ServerFolder folder, IPaintEngine engine, par
 
         if (Cutter is not null)
             builder.ConfigureServices(services => services.AddSingleton(Cutter));
+
+        if (Enlarger is not null)
+            builder.ConfigureServices(services => services.AddSingleton(Enlarger));
 
         if (Weights is not null)
             builder.ConfigureServices(services => services.AddSingleton(Weights));

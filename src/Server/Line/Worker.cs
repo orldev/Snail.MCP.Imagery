@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Cutouts;
 using Snail.Imagery.Server.Drawings;
+using Snail.Imagery.Server.Enlargements;
 using Snail.Imagery.Server.Models;
 using Snail.Toolkit.Imagery;
 
@@ -14,6 +15,7 @@ internal sealed partial class Worker(
     Changes changes,
     Painter painter,
     Cutter cutter,
+    Enlarger enlarger,
     ModelShelf shelf,
     IOptions<ServerSettings> settings,
     ILogger<Worker> logger) : BackgroundService
@@ -71,7 +73,7 @@ internal sealed partial class Worker(
         }
         catch (OperationCanceledException)
         {
-            return WorkOutcome.Failed(new ImageryRefusal($"The work took longer than {LimitOf(work)}.", "Ask for less: a smaller picture, fewer seeds, steps or boxes.", RefusalTypes.Timeout));
+            return WorkOutcome.Failed(new ImageryRefusal($"The work took longer than {LimitOf(work)}.", "Ask for less: a smaller picture or scale, fewer seeds, steps or boxes.", RefusalTypes.Timeout));
         }
         catch (Exception failure)
         {
@@ -88,6 +90,7 @@ internal sealed partial class Worker(
     {
         DrawingTask drawing => painter.DrawAsync(work.Id, drawing, model, cancellationToken),
         CutoutTask cutout => cutter.CutAsync(work.Id, cutout, model, cancellationToken),
+        EnlargementTask enlargement => enlarger.EnlargeAsync(work.Id, enlargement, model, cancellationToken),
         _ => throw new InvalidOperationException($"Nothing here does {work.Task.GetType().Name}.")
     };
 

@@ -1,11 +1,10 @@
 using Snail.Imagery.Server.Models;
-using Snail.Imagery.Server.Pictures;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Cutouts;
 
-/// <summary>What a request and its picture have to be to be cut out.</summary>
+/// <summary>What a request has to be for its picture to be cut out.</summary>
 internal static class CutoutRules
 {
     /// <summary>What a model has to be for: finding things in boxes when there are some, the subject when there are none.</summary>
@@ -33,20 +32,6 @@ internal static class CutoutRules
             ? Refusals.Arguments(
                 purpose == ModelPurpose.Boxes ? $"There is no model '{model}' that cuts by boxes." : $"There is no model '{model}' that cuts out the subject.",
                 $"Name one of: {ModelCatalog.NamesFor(purpose)}; or none for the usual one.")
-            : null;
-    }
-
-    /// <summary>Why <paramref name="source"/> cannot be cut out; null when it can.</summary>
-    public static Refused? ProblemOf(SourcePicture? source)
-    {
-        if (source is null)
-            return Refusals.Arguments("The picture cannot be read.", "Send a whole PNG, JPEG or WebP file as the part 'picture'.");
-
-        if (Math.Min(source.Width, source.Height) < CutoutLimits.LeastSide)
-            return Refusals.Arguments($"The picture is {source.Width}x{source.Height}; a side is at least {CutoutLimits.LeastSide} pixels.");
-
-        return (long)source.Width * source.Height > CutoutLimits.MostPixels
-            ? Refusals.Arguments($"The picture is {source.Width}x{source.Height}; the most is {CutoutLimits.MostPixels} pixels.", "Send a smaller one.")
             : null;
     }
 
