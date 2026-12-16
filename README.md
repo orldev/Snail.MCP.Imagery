@@ -170,3 +170,8 @@ a network takes more than 10 GB for a few seconds, and only the end of a process
 Built on [Snail.Sdk](https://github.com/orldev/Snail.Sdk): the rules, the dotnet tool package, publishing into
 `~/.s3l-mcp`, the shared workflows. The client library comes from `packages/` until it is released. The tests start
 both programs; `SNAIL_IMAGERY_SERVER` and `SNAIL_IMAGERY_HTTP_SERVER` name published ones to test instead.
+
+The server is laid out in layers: `Domain` holds records and what is known without asking anybody, `Application` the line,
+the desks and the kinds of work, with what they need of the outside as interfaces in `Ports`, and `Adapters` speak HTTP,
+SQLite, SkiaSharp, mflux, `hf` and ONNX Runtime. A new kind of work brings a `WorkTask`, a `KindOfWork` and its
+registration in `Extensions`; the line and its worker do not change.
