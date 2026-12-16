@@ -1,5 +1,6 @@
 using SkiaSharp;
-using Snail.Imagery.Server.Pictures;
+using Snail.Imagery.Server.Adapters.Pictures;
+using Snail.Imagery.Server.Domain.Pictures;
 
 namespace Snail.Imagery.Server.Tests.Pictures;
 
@@ -25,7 +26,7 @@ public sealed class UprightPictureTests : IDisposable
         string file = WritePhoto(origin);
 
         using SKBitmap picture = UprightPicture.Read(file)!;
-        SourcePicture source = SourcePicture.Of(file)!;
+        SourcePicture source = SourceFile.Read(file)!;
 
         Assert.Equal((width, height), (picture.Width, picture.Height));
         Assert.Equal((width, height), (source.Width, source.Height));
@@ -40,7 +41,7 @@ public sealed class UprightPictureTests : IDisposable
         File.WriteAllText(file, "<html>");
 
         Assert.Null(UprightPicture.Read(file));
-        Assert.Null(SourcePicture.Of(file));
+        Assert.Null(SourceFile.Read(file));
     }
 
     /// <summary>A JPEG with the few bytes of EXIF that say how to turn it, put in behind its first marker.</summary>

@@ -95,7 +95,7 @@ public sealed class CutoutRefusalTests : IDisposable
 
     private async Task<JsonNode> IsRefusedAsync(HttpContent body, HttpStatusCode status, string type)
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = new HeldCutter() };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
         using HttpClient http = server.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", HostedServer.FolioKey);
 

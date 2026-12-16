@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Options;
-using Snail.Imagery.Server.Models;
+using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Configuration;

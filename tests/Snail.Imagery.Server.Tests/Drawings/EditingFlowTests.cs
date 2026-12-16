@@ -2,7 +2,9 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using SkiaSharp;
-using Snail.Imagery.Server.Line;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Application.Line;
+using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -22,15 +24,15 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task Edit_WithAPhoto_DrawsWithTheUsualModelInTheShapeOfThePhoto()
     {
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
 
-        DrawingReport report = await client.EditAsync([Photo(800, 600)], Request);
+        DrawingReport report = await client.Drawings.EditAsync([Photo(800, 600)], Request);
 
         Assert.Equal((DrawingState.Drawn, "qwen-image-edit-2511", 8), (report.State, report.Model, report.Steps));
         Assert.Equal((1, 5, 1184, 880), Assert.Single(report.Pictures) is var picture ? (picture.Number, picture.Seed, picture.Width, picture.Height) : default);
-        Assert.NotNull(await client.ReadPictureAsync(report.Id, 1));
+        Assert.NotNull(await client.Drawings.ReadPictureAsync(report.Id, 1));
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "pictures", report.Id.ToString("D")), "photo-*"));
@@ -40,10 +42,10 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task Edit_WithPhotosOfTwoShapes_KeepsTheProportionsOfBoth()
     {
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer server = new(_folder, engine);
 
-        await server.Client().EditAsync([Photo(801, 600), Photo(300, 900)], Request);
+        await server.Client().Drawings.EditAsync([Photo(801, 600), Photo(300, 900)], Request);
 
         Assert.Equal(2, engine.Photos.Count);
         Assert.All(engine.Photos, photo => Assert.Equal((1184, 880), (photo.Width, photo.Height)));
@@ -55,20 +57,20 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task StartEditing_SentTwice_DrawsOnceAndTellsOtherPhotosApart()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
         byte[] first = Photo(800, 600);
         byte[] second = Photo(640, 480);
 
-        await client.StartEditingAsync(id, [first, second], Request);
-        DrawingReport again = await client.StartEditingAsync(id, [first, second], Request);
+        await client.Drawings.StartEditingAsync(id, [first, second], Request);
+        DrawingReport again = await client.Drawings.StartEditingAsync(id, [first, second], Request);
 
         Assert.Equal(id, again.Id);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartEditingAsync(id, [second, first], Request))).Type);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartEditingAsync(id, [first], Request))).Type);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.StartDrawingAsync(id, Request))).Type);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [second, first], Request))).Type);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [first], Request))).Type);
+        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartAsync(id, Request))).Type);
         await Eventually.TrueAsync(() => engine.Begun.Count == 1);
     }
 
@@ -77,15 +79,15 @@ public sealed class EditingFlowTests : IDisposable
     public async Task Restart_InTheMiddle_DrawsFromThePhotosAgain()
     {
         Guid id = Guid.CreateVersion7();
-        HeldEngine stopped = new(isHolding: true);
+        HeldDrawingEngine stopped = new(isHolding: true);
 
         await using (HostedServer first = new(_folder, stopped))
         {
-            await first.Client().StartEditingAsync(id, [Photo(800, 600), Photo(640, 480)], Request);
+            await first.Client().Drawings.StartEditingAsync(id, [Photo(800, 600), Photo(640, 480)], Request);
             await Eventually.TrueAsync(() => !stopped.Begun.IsEmpty);
         }
 
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer second = new(_folder, engine);
         await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
 
@@ -95,14 +97,14 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task Remove_Waiting_DeletesEveryPhoto()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true));
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true));
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "first" });
-        await client.StartEditingAsync(id, [Photo(800, 600), Photo(640, 480), Photo(64, 64)], Request);
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "first" });
+        await client.Drawings.StartEditingAsync(id, [Photo(800, 600), Photo(640, 480), Photo(64, 64)], Request);
         Assert.Equal(3, Directory.GetFiles(Path.Combine(_folder.Data, "sources")).Length);
 
-        Assert.True(await client.TryRemoveDrawingAsync(id));
+        Assert.True(await client.Drawings.TryRemoveAsync(id));
 
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
     }
@@ -110,7 +112,7 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task RemoveExpired_WithPhotosOfNoWork_DeletesThem()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         LineDesk desk = server.Part<LineDesk>();
         string stray = Path.Combine(_folder.Data, "sources", $"{Guid.NewGuid():D}");
         await File.WriteAllTextAsync(stray, "1");
@@ -125,25 +127,25 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task Edit_LongerThanTheLimitOfADrawing_IsNotStopped()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine, ("Imagery:WorkTimeout", "00:00:00.05"));
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartEditingAsync(id, [Photo(64, 64)], Request);
+        await client.Drawings.StartEditingAsync(id, [Photo(64, 64)], Request);
         await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
 
         await Task.Delay(300);
 
         Assert.Empty(engine.Stopped);
-        Assert.Equal(DrawingState.Drawing, (await client.FindDrawingAsync(id))!.State);
+        Assert.Equal(DrawingState.Drawing, (await client.Drawings.FindAsync(id))!.State);
     }
 
     [Fact]
     public async Task Edit_LongerThanItsOwnLimit_IsStopped()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true), ("Imagery:EditingTimeout", "00:00:00.1"));
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true), ("Imagery:EditingTimeout", "00:00:00.1"));
 
-        DrawingReport report = await server.Client().EditAsync([Photo(64, 64)], Request);
+        DrawingReport report = await server.Client().Drawings.EditAsync([Photo(64, 64)], Request);
 
         Assert.Equal(RefusalTypes.Timeout, report.Failure!.Type);
     }
@@ -151,11 +153,11 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task StartEditing_WithAModelThatKnowsNoPhotos_NamesTheOneThatDoes()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
-        ImageryRefusal photos = await RefusalOf(() => client.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
-        ImageryRefusal words = await RefusalOf(() => client.StartDrawingAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
+        ImageryRefusal photos = await RefusalOf(() => client.Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
+        ImageryRefusal words = await RefusalOf(() => client.Drawings.StartAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
 
         Assert.Equal((RefusalTypes.Arguments, RefusalTypes.Arguments), (photos.Type, words.Type));
         Assert.Contains("qwen-image-edit-2511", photos.Hint, StringComparison.Ordinal);
@@ -165,9 +167,9 @@ public sealed class EditingFlowTests : IDisposable
     [Fact]
     public async Task StartEditing_WithAFileThatIsNoPhoto_SaysWhichOne()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
-        ImageryRefusal refusal = await RefusalOf(() => server.Client().StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64), "<html>"u8.ToArray()], Request));
+        ImageryRefusal refusal = await RefusalOf(() => server.Client().Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64), "<html>"u8.ToArray()], Request));
 
         Assert.Equal(RefusalTypes.Arguments, refusal.Type);
         Assert.Contains("Photo 2", refusal.Error, StringComparison.Ordinal);
@@ -180,7 +182,7 @@ public sealed class EditingFlowTests : IDisposable
     [InlineData(1, false)]
     public async Task Put_AFormThatIsNotADrawingFromPhotos_IsRefusedForItsArguments(int photos, bool hasRequest)
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         using HttpClient http = server.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", HostedServer.FolioKey);
         using MultipartFormDataContent body = [];

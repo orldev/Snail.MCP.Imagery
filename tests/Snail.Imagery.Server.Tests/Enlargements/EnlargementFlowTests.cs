@@ -1,7 +1,8 @@
 using System.Net;
 using SkiaSharp;
-using Snail.Imagery.Server.Engines;
-using Snail.Imagery.Server.Line;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Domain.Enlargements;
+using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Enlargements;
 using Snail.Toolkit.Imagery.Models;
@@ -26,18 +27,18 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_APicture_GivesALargerOneAndForgetsTheSmall()
     {
-        HeldEnlarger enlarger = new();
+        HeldEnlargementEngine enlarger = new();
         await using HostedServer server = ServerWith(enlarger);
         ImageryClient client = server.Client();
 
-        EnlargementReport report = await client.EnlargeAsync(_picture, new EnlargementRequest { Scale = 3 });
-        byte[]? larger = await client.ReadEnlargementAsync(report.Id);
+        EnlargementReport report = await client.Enlargements.EnlargeAsync(_picture, new EnlargementRequest { Scale = 3 });
+        byte[]? larger = await client.Enlargements.ReadPictureAsync(report.Id);
         using SKBitmap picture = SKBitmap.Decode(larger);
 
         Assert.Equal((EnlargementState.Enlarged, 192, 144, "held 1.0"), (report.State, report.Width, report.Height, report.Engine));
         Assert.Equal((ServerFolder.SeedVr.Name, ServerFolder.SeedVr.Revision), (report.Model, report.Revision));
         Assert.Equal((192, 144, 144), (picture.Width, picture.Height, enlarger.Begun.Single().ShortSide));
-        Assert.NotNull(await client.ReadEnlargementAsync(report.Id, PictureForm.Preview));
+        Assert.NotNull(await client.Enlargements.ReadPictureAsync(report.Id, PictureForm.Preview));
         Assert.Equal(["1.jpg", "1.png"], Directory.GetFiles(Path.Combine(_folder.Data, "pictures", report.Id.ToString("D"))).Select(Path.GetFileName).Order());
         Assert.Empty(FilesIn("sources"));
         Assert.Empty(FilesIn("arrivals"));
@@ -50,10 +51,10 @@ public sealed class EnlargementFlowTests : IDisposable
         using SKBitmap clear = new(new SKImageInfo(40, 30, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         clear.Erase(SKColors.Transparent);
         using SKData data = clear.Encode(SKEncodedImageFormat.Png, 100);
-        HeldEnlarger enlarger = new();
+        HeldEnlargementEngine enlarger = new();
         await using HostedServer server = ServerWith(enlarger);
 
-        await server.Client().EnlargeAsync(data.ToArray());
+        await server.Client().Enlargements.EnlargeAsync(data.ToArray());
 
         Assert.Equal((40, 30, SKColors.White), enlarger.Seen);
     }
@@ -61,15 +62,15 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task StartEnlargement_SentTwice_IsDoneOnceAndTellsAnotherScaleApart()
     {
-        HeldEnlarger enlarger = new();
+        HeldEnlargementEngine enlarger = new();
         await using HostedServer server = ServerWith(enlarger);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
 
-        await client.StartEnlargementAsync(id, _picture, new EnlargementRequest());
+        await client.Enlargements.StartAsync(id, _picture, new EnlargementRequest());
         await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 1);
-        EnlargementReport again = await client.StartEnlargementAsync(id, _picture, new EnlargementRequest());
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.StartEnlargementAsync(id, _picture, new EnlargementRequest { Scale = 4 }));
+        EnlargementReport again = await client.Enlargements.StartAsync(id, _picture, new EnlargementRequest());
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Enlargements.StartAsync(id, _picture, new EnlargementRequest { Scale = 4 }));
 
         Assert.Equal(EnlargementState.Enlarged, again.State);
         Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
@@ -80,27 +81,27 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Find_UnderTheAddressOfAnotherKindOrClient_KnowsNothing()
     {
-        await using HostedServer server = ServerWith(new HeldEnlarger());
-        EnlargementReport report = await server.Client().EnlargeAsync(_picture);
+        await using HostedServer server = ServerWith(new HeldEnlargementEngine());
+        EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
 
-        Assert.Null(await server.Client().FindCutoutAsync(report.Id));
-        Assert.Null(await server.Client().FindDrawingAsync(report.Id));
-        Assert.Null(await server.Client(HostedServer.KeynexKey).FindEnlargementAsync(report.Id));
-        Assert.Null(await server.Client(HostedServer.KeynexKey).ReadEnlargementAsync(report.Id));
-        Assert.Equal(EnlargementState.Enlarged, (await server.Client().FindEnlargementAsync(report.Id))!.State);
+        Assert.Null(await server.Client().Cutouts.FindAsync(report.Id));
+        Assert.Null(await server.Client().Drawings.FindAsync(report.Id));
+        Assert.Null(await server.Client(HostedServer.KeynexKey).Enlargements.FindAsync(report.Id));
+        Assert.Null(await server.Client(HostedServer.KeynexKey).Enlargements.ReadPictureAsync(report.Id));
+        Assert.Equal(EnlargementState.Enlarged, (await server.Client().Enlargements.FindAsync(report.Id))!.State);
     }
 
     [Fact]
     public async Task TryRemove_InTheMiddle_StopsTheModelAndDeletesThePicture()
     {
-        HeldEnlarger enlarger = new(isHolding: true);
+        HeldEnlargementEngine enlarger = new(isHolding: true);
         await using HostedServer server = ServerWith(enlarger);
         Guid id = Guid.CreateVersion7();
-        await server.Client().StartEnlargementAsync(id, _picture, new EnlargementRequest());
+        await server.Client().Enlargements.StartAsync(id, _picture, new EnlargementRequest());
         await Eventually.TrueAsync(() => !enlarger.Begun.IsEmpty);
 
-        Assert.Null(await server.Client().ReadEnlargementAsync(id));
-        Assert.True(await server.Client().TryRemoveEnlargementAsync(id));
+        Assert.Null(await server.Client().Enlargements.ReadPictureAsync(id));
+        Assert.True(await server.Client().Enlargements.TryRemoveAsync(id));
         await Eventually.TrueAsync(() => !enlarger.Stopped.IsEmpty);
         await Eventually.TrueAsync(() => Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")).Length == 0);
 
@@ -112,18 +113,18 @@ public sealed class EnlargementFlowTests : IDisposable
     public async Task Restart_InTheMiddleOfAnEnlargement_DoesItAgain()
     {
         Guid id = Guid.CreateVersion7();
-        HeldEnlarger stopped = new(isHolding: true);
+        HeldEnlargementEngine stopped = new(isHolding: true);
 
         await using (HostedServer first = ServerWith(stopped))
         {
-            await first.Client().StartEnlargementAsync(id, _picture, new EnlargementRequest { Scale = 4 });
+            await first.Client().Enlargements.StartAsync(id, _picture, new EnlargementRequest { Scale = 4 });
             await Eventually.TrueAsync(() => !stopped.Begun.IsEmpty);
         }
 
-        await using HostedServer second = ServerWith(new HeldEnlarger());
+        await using HostedServer second = ServerWith(new HeldEnlargementEngine());
         second.Client();
         await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
-        EnlargementReport report = (await second.Client().FindEnlargementAsync(id))!;
+        EnlargementReport report = (await second.Client().Enlargements.FindAsync(id))!;
 
         Assert.Equal((EnlargementState.Enlarged, 256), (report.State, report.Width));
     }
@@ -131,23 +132,23 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_WhenTheModelFails_AnswersWithTheReason()
     {
-        HeldEnlarger enlarger = new() { Instead = new Enlarged(null, new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        HeldEnlargementEngine enlarger = new() { Instead = new EnlargedFile(null, new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
         await using HostedServer server = ServerWith(enlarger);
 
-        EnlargementReport report = await server.Client().EnlargeAsync(_picture);
+        EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
 
         Assert.Equal((EnlargementState.Failed, "out of memory"), (report.State, report.Failure!.Error));
-        Assert.Null(await server.Client().ReadEnlargementAsync(report.Id));
+        Assert.Null(await server.Client().Enlargements.ReadPictureAsync(report.Id));
         Assert.Empty(FilesIn("sources"));
     }
 
     [Fact]
     public async Task Enlarge_WhenTheModelWritesNothing_SaysSo()
     {
-        HeldEnlarger enlarger = new() { Instead = new Enlarged("/nowhere/larger.png") };
+        HeldEnlargementEngine enlarger = new() { Instead = new EnlargedFile("/nowhere/larger.png") };
         await using HostedServer server = ServerWith(enlarger);
 
-        EnlargementReport report = await server.Client().EnlargeAsync(_picture);
+        EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
 
         Assert.Equal(RefusalTypes.Engine, report.Failure!.Type);
     }
@@ -155,15 +156,15 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_RecordsThatTheModelIsUsed()
     {
-        await using HostedServer server = ServerWith(new HeldEnlarger());
+        await using HostedServer server = ServerWith(new HeldEnlargementEngine());
 
-        await server.Client().EnlargeAsync(_picture);
-        ImageryModel model = (await server.Client().FindModelAsync(ServerFolder.SeedVr.Name))!;
+        await server.Client().Enlargements.EnlargeAsync(_picture);
+        ImageryModel model = (await server.Client().Models.FindAsync(ServerFolder.SeedVr.Name))!;
 
         Assert.NotNull(model.LastUsedAt);
     }
 
-    private HostedServer ServerWith(HeldEnlarger enlarger) => new(_folder, new HeldEngine()) { Enlarger = enlarger };
+    private HostedServer ServerWith(HeldEnlargementEngine enlarger) => new(_folder, new HeldDrawingEngine()) { EnlargementEngine = enlarger };
 
     private string[] FilesIn(string folder) => Directory.GetFiles(Path.Combine(_folder.Data, folder));
 }

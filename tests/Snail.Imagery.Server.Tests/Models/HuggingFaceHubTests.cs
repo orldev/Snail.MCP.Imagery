@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Options;
+using Snail.Imagery.Server.Adapters.HuggingFace;
 using Snail.Imagery.Server.Configuration;
-using Snail.Imagery.Server.Models;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Tests.Models;

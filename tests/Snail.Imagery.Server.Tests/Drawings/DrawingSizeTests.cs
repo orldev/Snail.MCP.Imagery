@@ -1,5 +1,5 @@
-using Snail.Imagery.Server.Drawings;
-using Snail.Imagery.Server.Pictures;
+using Snail.Imagery.Server.Application.Drawings;
+using Snail.Imagery.Server.Domain.Pictures;
 using Snail.Toolkit.Imagery.Drawings;
 
 namespace Snail.Imagery.Server.Tests.Drawings;
@@ -27,7 +27,7 @@ public sealed class DrawingSizeTests
 
     private static (int Width, int Height) SizeOf(int? width, int? height, params SourcePicture[] photos)
     {
-        SkiaSharp.SKSizeI size = DrawingSize.Of(new DrawingRequest { Prompt = "a", Width = width, Height = height }, photos);
+        PictureSize size = DrawingSize.Of(new DrawingRequest { Prompt = "a", Width = width, Height = height }, photos);
 
         return (size.Width, size.Height);
     }

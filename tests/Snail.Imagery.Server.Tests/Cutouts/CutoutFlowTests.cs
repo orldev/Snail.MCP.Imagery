@@ -1,7 +1,9 @@
 using System.Net;
 using SkiaSharp;
-using Snail.Imagery.Server.Engines;
-using Snail.Imagery.Server.Line;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Application.Line;
+using Snail.Imagery.Server.Domain.Cutouts;
+using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
@@ -29,16 +31,16 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task CutOut_OfAPicture_ReportsWhatWasFoundAndForgetsThePicture()
     {
-        HeldCutter cutter = new();
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = cutter };
+        HeldCutoutEngine cutter = new();
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
-        CutoutReport report = await server.Client().CutOutAsync(_picture, Lite);
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, Lite);
 
         Assert.Equal((CutoutState.Cut, 64, 48, "held 1.0"), (report.State, report.Width, report.Height, report.Engine));
         Assert.Equal(new Silhouette(1, 0.5, null), Assert.Single(report.Silhouettes));
         Assert.Equal(ServerFolder.BiRefNet.Revision, report.Revision);
-        Assert.NotNull(await server.Client().ReadSilhouetteAsync(report.Id, 1));
-        Assert.Null(await server.Client().ReadSilhouetteAsync(report.Id, 2));
+        Assert.NotNull(await server.Client().Cutouts.ReadSilhouetteAsync(report.Id, 1));
+        Assert.Null(await server.Client().Cutouts.ReadSilhouetteAsync(report.Id, 2));
         Assert.Empty(FilesIn("sources"));
         Assert.Empty(FilesIn("arrivals"));
     }
@@ -46,10 +48,10 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task CutOut_WithBoxes_TakesTheModelForBoxes()
     {
-        HeldCutter cutter = new();
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = cutter };
+        HeldCutoutEngine cutter = new();
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
-        CutoutReport report = await server.Client().CutOutAsync(_picture, new CutoutRequest { Boxes = [new PictureBox(0.1, 0.2, 0.6, 0.7)] });
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, new CutoutRequest { Boxes = [new PictureBox(0.1, 0.2, 0.6, 0.7)] });
 
         Assert.Equal(ServerFolder.Sam.Name, report.Model);
         Assert.Equal(new PictureBox(0.1, 0.2, 0.6, 0.7), Assert.Single(cutter.Begun.Single().Boxes));
@@ -59,13 +61,13 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task StartCutout_SentTwice_CutsOnce()
     {
-        HeldCutter cutter = new();
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = cutter };
+        HeldCutoutEngine cutter = new();
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
         Guid id = Guid.CreateVersion7();
 
-        await server.Client().StartCutoutAsync(id, _picture, Lite);
+        await server.Client().Cutouts.StartAsync(id, _picture, Lite);
         await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 1);
-        CutoutReport again = await server.Client().StartCutoutAsync(id, _picture, Lite);
+        CutoutReport again = await server.Client().Cutouts.StartAsync(id, _picture, Lite);
 
         Assert.Equal(CutoutState.Cut, again.State);
         Assert.Single(cutter.Begun);
@@ -75,12 +77,12 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task StartCutout_AnotherPictureUnderTheSameId_IsAConflict()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = new HeldCutter() };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
         Guid id = Guid.CreateVersion7();
         byte[] other = await File.ReadAllBytesAsync(_folder.WriteScene("other.png", 64, 48));
-        await server.Client().StartCutoutAsync(id, _picture, Lite);
+        await server.Client().Cutouts.StartAsync(id, _picture, Lite);
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartCutoutAsync(id, other, Lite));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Cutouts.StartAsync(id, other, Lite));
 
         Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
     }
@@ -89,45 +91,45 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task Line_WithADrawingInIt_CutsAfterIt()
     {
-        HeldEngine engine = new(isHolding: true);
-        HeldCutter cutter = new();
-        await using HostedServer server = new(_folder, engine) { Cutter = cutter };
+        HeldDrawingEngine engine = new(isHolding: true);
+        HeldCutoutEngine cutter = new();
+        await using HostedServer server = new(_folder, engine) { CutoutEngine = cutter };
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "a lemon" });
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "a lemon" });
         await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
 
-        CutoutReport waiting = await client.StartCutoutAsync(id, _picture, Lite);
+        CutoutReport waiting = await client.Cutouts.StartAsync(id, _picture, Lite);
         bool wasBegun = !cutter.Begun.IsEmpty;
         engine.LetGo();
         await Eventually.TrueAsync(() => server.Part<LineStore>().CountIn(WorkState.Done) == 2);
 
         Assert.Equal((CutoutState.Waiting, 1, false), (waiting.State, waiting.Ahead, wasBegun));
-        Assert.Equal(CutoutState.Cut, (await client.FindCutoutAsync(id))!.State);
+        Assert.Equal(CutoutState.Cut, (await client.Cutouts.FindAsync(id))!.State);
     }
 
     [Fact]
     public async Task Find_UnderTheAddressOfTheOtherKind_KnowsNothing()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = new HeldCutter() };
-        CutoutReport cutout = await server.Client().CutOutAsync(_picture, Lite);
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
+        CutoutReport cutout = await server.Client().Cutouts.CutOutAsync(_picture, Lite);
 
-        Assert.Null(await server.Client().FindDrawingAsync(cutout.Id));
-        Assert.False(await server.Client().TryRemoveDrawingAsync(cutout.Id));
-        Assert.Null(await server.Client(HostedServer.KeynexKey).FindCutoutAsync(cutout.Id));
-        Assert.Equal(CutoutState.Cut, (await server.Client().FindCutoutAsync(cutout.Id))!.State);
+        Assert.Null(await server.Client().Drawings.FindAsync(cutout.Id));
+        Assert.False(await server.Client().Drawings.TryRemoveAsync(cutout.Id));
+        Assert.Null(await server.Client(HostedServer.KeynexKey).Cutouts.FindAsync(cutout.Id));
+        Assert.Equal(CutoutState.Cut, (await server.Client().Cutouts.FindAsync(cutout.Id))!.State);
     }
 
     [Fact]
     public async Task TryRemove_InTheMiddle_StopsTheCuttingAndDeletesThePicture()
     {
-        HeldCutter cutter = new(isHolding: true);
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = cutter };
+        HeldCutoutEngine cutter = new(isHolding: true);
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
         Guid id = Guid.CreateVersion7();
-        await server.Client().StartCutoutAsync(id, _picture, Lite);
+        await server.Client().Cutouts.StartAsync(id, _picture, Lite);
         await Eventually.TrueAsync(() => !cutter.Begun.IsEmpty);
 
-        Assert.True(await server.Client().TryRemoveCutoutAsync(id));
+        Assert.True(await server.Client().Cutouts.TryRemoveAsync(id));
         await Eventually.TrueAsync(() => !cutter.Stopped.IsEmpty);
         await Eventually.TrueAsync(() => Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")).Length == 0);
 
@@ -139,28 +141,28 @@ public sealed class CutoutFlowTests : IDisposable
     public async Task Restart_InTheMiddleOfACutout_CutsItAgain()
     {
         Guid id = Guid.CreateVersion7();
-        HeldCutter stopped = new(isHolding: true);
+        HeldCutoutEngine stopped = new(isHolding: true);
 
-        await using (HostedServer first = new(_folder, new HeldEngine()) { Cutter = stopped })
+        await using (HostedServer first = new(_folder, new HeldDrawingEngine()) { CutoutEngine = stopped })
         {
-            await first.Client().StartCutoutAsync(id, _picture, Lite);
+            await first.Client().Cutouts.StartAsync(id, _picture, Lite);
             await Eventually.TrueAsync(() => !stopped.Begun.IsEmpty);
         }
 
-        await using HostedServer second = new(_folder, new HeldEngine()) { Cutter = new HeldCutter() };
+        await using HostedServer second = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
         second.Client();
         await Eventually.TrueAsync(() => second.Part<LineStore>().CountIn(WorkState.Done) == 1);
 
-        Assert.Equal(CutoutState.Cut, (await second.Client().FindCutoutAsync(id))!.State);
+        Assert.Equal(CutoutState.Cut, (await second.Client().Cutouts.FindAsync(id))!.State);
     }
 
     [Fact]
     public async Task CutOut_WhenTheCutterFails_AnswersWithTheReason()
     {
-        HeldCutter cutter = new() { Instead = new CutPieces([], new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = cutter };
+        HeldCutoutEngine cutter = new() { Instead = new CutPieces([], new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
-        CutoutReport report = await server.Client().CutOutAsync(_picture, Lite);
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, Lite);
 
         Assert.Equal((CutoutState.Failed, "out of memory"), (report.State, report.Failure!.Error));
         Assert.Empty(FilesIn("sources"));
@@ -169,7 +171,7 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task RemoveExpired_WithThingsNobodyKnows_DeletesThemAndKeepsWhatIsArriving()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Cutter = new HeldCutter() };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
         server.Client();
         string stray = Path.Combine(_folder.Data, "sources", Guid.NewGuid().ToString("D"));
         string old = Path.Combine(_folder.Data, "arrivals", "old");

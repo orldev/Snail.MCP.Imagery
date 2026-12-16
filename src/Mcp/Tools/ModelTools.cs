@@ -28,7 +28,7 @@ public sealed class ModelTools(Jobs jobs, IImageryClient? imagery = null)
 
         try
         {
-            ModelList models = new(await imagery.GetModelsAsync(cancellationToken));
+            ModelList models = new(await imagery.Models.GetAllAsync(cancellationToken));
 
             return ToolAnswer.Ok(models, ImageryToolJson.Default.ModelList);
         }
@@ -74,7 +74,7 @@ public sealed class ModelTools(Jobs jobs, IImageryClient? imagery = null)
 
         try
         {
-            return await imagery.TryRemoveModelAsync(name, evenIfUsed, cancellationToken)
+            return await imagery.Models.TryRemoveAsync(name, evenIfUsed, cancellationToken)
                 ? ToolAnswer.Ok(new RemovedModel(name), ImageryToolJson.Default.RemovedModel)
                 : ToolAnswer.Failed(Answer.Failed($"The server has no model '{name}' to remove.", "imagery_models lists the models and says which are installed.", RefusalTypes.NotFound).As<RemovedModel>());
         }
@@ -88,7 +88,7 @@ public sealed class ModelTools(Jobs jobs, IImageryClient? imagery = null)
     {
         try
         {
-            ImageryModel model = await imagery.InstallModelAsync(name, new Told(progress), cancellationToken);
+            ImageryModel model = await imagery.Models.InstallAsync(name, new Told(progress), cancellationToken);
 
             return model.Installation?.Failure is { } failure ? ImageryFailures.Of(failure) : Answer.Ok(model);
         }

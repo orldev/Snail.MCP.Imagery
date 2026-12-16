@@ -1,8 +1,16 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
+using Snail.Imagery.Server.Adapters.Sqlite;
 using Snail.Imagery.Server.Configuration;
-using Snail.Imagery.Server.Drawings;
-using Snail.Imagery.Server.Line;
+using Snail.Imagery.Server.Domain.Cutouts;
+using Snail.Imagery.Server.Domain.Drawings;
+using Snail.Imagery.Server.Domain.Enlargements;
+using Snail.Imagery.Server.Domain.Line;
+using Snail.Imagery.Server.Domain.Pictures;
+using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Cutouts;
+using Snail.Toolkit.Imagery.Drawings;
+using Snail.Toolkit.Imagery.Enlargements;
 
 namespace Snail.Imagery.Server.Tests.Line;
 
@@ -40,12 +48,10 @@ public sealed class LineStoreTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        IOptions<ServerSettings> settings = Options.Create(new ServerSettings { DataFolder = _folder.Data });
-
-        using (LineStore store = new(settings))
+        using (LineStore store = Opened())
             Assert.Equal(1, store.CountIn(WorkState.Waiting));
 
-        using LineStore reopened = new(settings);
+        using LineStore reopened = Opened();
         Work drawn = reopened.Find(Guid.Parse("0193b1f0-0000-7000-8000-000000000002"))!;
         Work waiting = reopened.TakeNext(DateTimeOffset.UtcNow)!;
         DrawingTask task = Assert.IsType<DrawingTask>(waiting.Task);
@@ -53,5 +59,53 @@ public sealed class LineStoreTests : IDisposable
         Assert.Equal(("a lemon", 640, 4, 7), (task.Request.Prompt, task.Request.Width, task.Steps, Assert.Single(task.Seeds)));
         Assert.Empty(task.Photos);
         Assert.Equal(9, Assert.Single(drawn.Outcome!.Pictures).Seed);
+    }
+
+    /// <summary>A server that comes after this one finds work that waits in these words, and the one before it wrote the same.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Add_WorkOfEachKind_KeepsItInTheWordsOfEarlierServers(object task, string kept)
+    {
+        Work asked = new() { Id = Guid.CreateVersion7(), Client = "folio", Task = (WorkTask)task, State = WorkState.Waiting, Model = "m", AskedAt = DateTimeOffset.UtcNow };
+
+        using LineStore store = Opened();
+        store.Add(asked);
+        Work found = store.Find(asked.Id)!;
+
+        Assert.Equal(kept, KeptTask());
+        Assert.True(found.Task.IsAskedLike(asked.Task));
+    }
+
+    public static TheoryData<object, string> Kinds { get; } = new()
+    {
+        {
+            new DrawingTask(new DrawingRequest { Prompt = "a lemon", Width = 640, Seeds = [7] }, 4, [7]) { Photos = [new SourcePicture(16, 8, "ab")] },
+            """{"$type":"drawing","request":{"prompt":"a lemon","model":null,"width":640,"height":null,"seeds":[7],"steps":null,"urgency":"normal"},"steps":4,"seeds":[7],"photos":[{"width":16,"height":8,"hash":"ab"}],"urgency":"normal"}"""
+        },
+        {
+            new CutoutTask(new CutoutRequest { Boxes = [new PictureBox(0.1, 0.2, 0.5, 0.6)], Urgency = Urgency.High }, new SourcePicture(16, 8, "ab")),
+            """{"$type":"cutout","request":{"boxes":[{"left":0.1,"top":0.2,"right":0.5,"bottom":0.6}],"model":null,"urgency":"high"},"source":{"width":16,"height":8,"hash":"ab"},"urgency":"high"}"""
+        },
+        {
+            new EnlargementTask(new EnlargementRequest { Scale = 3 }, new SourcePicture(16, 8, "ab")),
+            """{"$type":"enlargement","request":{"scale":3,"model":null,"urgency":"normal"},"source":{"width":16,"height":8,"hash":"ab"},"urgency":"normal"}"""
+        }
+    };
+
+    private LineStore Opened()
+    {
+        TaskJson tasks = new([new TaskName("drawing", typeof(DrawingTask)), new TaskName("cutout", typeof(CutoutTask)), new TaskName("enlargement", typeof(EnlargementTask))]);
+
+        return new LineStore(Options.Create(new ServerSettings { DataFolder = _folder.Data }), tasks);
+    }
+
+    private string KeptTask()
+    {
+        using SqliteConnection connection = new(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_folder.Data, "drawings.db"), Pooling = false }.ToString());
+        connection.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT task FROM works";
+
+        return (string)command.ExecuteScalar()!;
     }
 }

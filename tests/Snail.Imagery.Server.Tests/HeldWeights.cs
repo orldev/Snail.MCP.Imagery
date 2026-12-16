@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
-using Snail.Imagery.Server.Models;
+using Snail.Imagery.Server.Application.Ports;
+using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Tests;

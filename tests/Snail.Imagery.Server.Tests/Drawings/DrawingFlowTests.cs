@@ -1,7 +1,9 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
-using Snail.Imagery.Server.Line;
-using Snail.Imagery.Server.Engines;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Application.Line;
+using Snail.Imagery.Server.Domain.Drawings;
+using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -19,10 +21,10 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WithTwoSeeds_GivesTwoPicturesInTheirOrder()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
-        DrawingReport report = await client.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 640, Height = 256, Seeds = [9, 3] });
+        DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 640, Height = 256, Seeds = [9, 3] });
 
         Assert.Equal(DrawingState.Drawn, report.State);
         Assert.Equal([(1, 9), (2, 3)], report.Pictures.Select(picture => (picture.Number, picture.Seed)));
@@ -35,27 +37,27 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task ReadPicture_Drawn_GivesThePngAndASmallerJpeg()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
-        DrawingReport report = await client.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 1024, Height = 512 });
+        DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 1024, Height = 512 });
 
-        byte[] original = (await client.ReadPictureAsync(report.Id, 1))!;
-        byte[] preview = (await client.ReadPictureAsync(report.Id, 1, PictureForm.Preview))!;
+        byte[] original = (await client.Drawings.ReadPictureAsync(report.Id, 1))!;
+        byte[] preview = (await client.Drawings.ReadPictureAsync(report.Id, 1, PictureForm.Preview))!;
         using SkiaSharp.SKBitmap small = SkiaSharp.SKBitmap.Decode(preview);
 
         Assert.Equal(report.Pictures[0].Bytes, original.Length);
         Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], original[..4]);
         Assert.Equal([0xFF, 0xD8], preview[..2]);
         Assert.Equal((512, 256), (small.Width, small.Height));
-        Assert.Null(await client.ReadPictureAsync(report.Id, 2));
+        Assert.Null(await client.Drawings.ReadPictureAsync(report.Id, 2));
     }
 
     [Fact]
     public async Task Draw_WithNoSeed_ReportsTheOneTheServerPicked()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
-        DrawingReport report = await server.Client().DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
         Assert.True(Assert.Single(report.Pictures).Seed >= 0);
         Assert.Equal(4, report.Steps);
@@ -64,14 +66,14 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task StartDrawing_SentTwice_DrawsOnce()
     {
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
 
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [1] });
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [1] });
         await FinishedAsync(client, id);
-        DrawingReport again = await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [1] });
+        DrawingReport again = await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [1] });
 
         Assert.Equal(DrawingState.Drawn, again.State);
         Assert.Single(engine.Begun);
@@ -80,11 +82,11 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task StartDrawing_AnotherRequestUnderTheSameId_IsAConflict()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         Guid id = Guid.CreateVersion7();
-        await server.Client().StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" });
+        await server.Client().Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartDrawingAsync(id, new DrawingRequest { Prompt = "a pear" }));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(id, new DrawingRequest { Prompt = "a pear" }));
 
         Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
     }
@@ -93,12 +95,12 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task StartDrawing_SentAtOnceManyTimes_DrawsOnce()
     {
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
 
-        await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" })));
+        await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" })));
         await FinishedAsync(client, id);
 
         Assert.Single(engine.Begun);
@@ -107,19 +109,19 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Line_WithAnUrgentDrawing_DrawsItBeforeTheOthers()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
 
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "first" });
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "first" });
         await Eventually.TrueAsync(() => engine.Begun.Count == 1);
         Guid low = Guid.CreateVersion7();
-        await client.StartDrawingAsync(low, new DrawingRequest { Prompt = "low", Urgency = Urgency.Low });
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "normal" });
-        DrawingReport urgent = await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "urgent", Urgency = Urgency.High });
+        await client.Drawings.StartAsync(low, new DrawingRequest { Prompt = "low", Urgency = Urgency.Low });
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "normal" });
+        DrawingReport urgent = await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "urgent", Urgency = Urgency.High });
 
         Assert.Equal(1, urgent.Ahead);
-        Assert.Equal(3, (await client.FindDrawingAsync(low))!.Ahead);
+        Assert.Equal(3, (await client.Drawings.FindAsync(low))!.Ahead);
         ImageryStatus status = await client.GetStatusAsync();
         Assert.Equal((true, 3, "folio"), (status.IsBusy, status.Waiting, status.Client));
 
@@ -132,15 +134,15 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task FindDrawing_WithAWait_AnswersWhenTheStateChanges()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" });
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
         await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
 
-        DrawingReport? early = await client.FindDrawingAsync(id, TimeSpan.FromMilliseconds(50));
-        Task<DrawingReport?> held = client.FindDrawingAsync(id, Wait);
+        DrawingReport? early = await client.Drawings.FindAsync(id, TimeSpan.FromMilliseconds(50));
+        Task<DrawingReport?> held = client.Drawings.FindAsync(id, Wait);
         engine.LetGo();
 
         Assert.Equal(DrawingState.Drawing, early!.State);
@@ -150,18 +152,18 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Remove_WhileItIsDrawn_StopsTheEngineAndDropsIt()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" });
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
         await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
 
-        Assert.True(await client.TryRemoveDrawingAsync(id));
+        Assert.True(await client.Drawings.TryRemoveAsync(id));
         await Eventually.TrueAsync(() => !engine.Stopped.IsEmpty);
 
-        Assert.Null(await client.FindDrawingAsync(id));
-        Assert.False(await client.TryRemoveDrawingAsync(id));
+        Assert.Null(await client.Drawings.FindAsync(id));
+        Assert.False(await client.Drawings.TryRemoveAsync(id));
         await Eventually.TrueAsync(() => Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")).Length == 0);
     }
 
@@ -169,15 +171,15 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Remove_AndAskAgainUnderTheSameId_DrawsTheNewOne()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine);
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" });
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
         await Eventually.TrueAsync(() => !engine.Begun.IsEmpty);
 
-        await client.TryRemoveDrawingAsync(id);
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a pear" });
+        await client.Drawings.TryRemoveAsync(id);
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a pear" });
         engine.LetGo();
 
         Assert.Equal(DrawingState.Drawn, (await FinishedAsync(client, id)).State);
@@ -187,24 +189,24 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Remove_Drawn_DeletesItsPictures()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
-        DrawingReport report = await client.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
-        Assert.True(await client.TryRemoveDrawingAsync(report.Id));
+        Assert.True(await client.Drawings.TryRemoveAsync(report.Id));
 
-        Assert.Null(await client.ReadPictureAsync(report.Id, 1));
+        Assert.Null(await client.Drawings.ReadPictureAsync(report.Id, 1));
         Assert.Empty(Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")));
     }
 
     [Fact]
     public async Task Draw_WhenTheEngineFails_SaysWhyAndGoesOnWithTheLine()
     {
-        HeldEngine engine = new() { Instead = task => task.Prompt == "bad" ? new Painted([], new ImageryRefusal("no memory", null, RefusalTypes.Engine)) : null! };
+        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? new DrawnFiles([], new ImageryRefusal("no memory", null, RefusalTypes.Engine)) : null! };
         await using HostedServer server = new(_folder, engine);
 
-        DrawingReport bad = await server.Client().DrawAsync(new DrawingRequest { Prompt = "bad" });
-        DrawingReport good = await server.Client().DrawAsync(new DrawingRequest { Prompt = "good" });
+        DrawingReport bad = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "bad" });
+        DrawingReport good = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "good" });
 
         Assert.Equal((DrawingState.Failed, "no memory"), (bad.State, bad.Failure!.Error));
         Assert.Equal(DrawingState.Drawn, good.State);
@@ -213,11 +215,11 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WhenTheEngineThrows_FailsItAndGoesOnWithTheLine()
     {
-        HeldEngine engine = new() { Instead = task => task.Prompt == "bad" ? throw new InvalidOperationException("secret detail") : null! };
+        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? throw new InvalidOperationException("secret detail") : null! };
         await using HostedServer server = new(_folder, engine);
 
-        DrawingReport bad = await server.Client().DrawAsync(new DrawingRequest { Prompt = "bad" });
-        DrawingReport good = await server.Client().DrawAsync(new DrawingRequest { Prompt = "good" });
+        DrawingReport bad = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "bad" });
+        DrawingReport good = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "good" });
 
         Assert.Equal(RefusalTypes.Internal, bad.Failure!.Type);
         Assert.DoesNotContain("secret", bad.Failure.Error, StringComparison.Ordinal);
@@ -227,10 +229,10 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WhenAPictureIsMissing_IsAFailureOfTheEngine()
     {
-        HeldEngine engine = new() { Instead = task => new Painted([.. task.Seeds.Select(_ => "/nowhere.png")]) };
+        HeldDrawingEngine engine = new() { Instead = task => new DrawnFiles([.. task.Seeds.Select(_ => "/nowhere.png")]) };
         await using HostedServer server = new(_folder, engine);
 
-        DrawingReport report = await server.Client().DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
         Assert.Equal(RefusalTypes.Engine, report.Failure!.Type);
         Assert.Empty(report.Pictures);
@@ -239,10 +241,10 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_LongerThanTheLimit_IsStopped()
     {
-        HeldEngine engine = new(isHolding: true);
+        HeldDrawingEngine engine = new(isHolding: true);
         await using HostedServer server = new(_folder, engine, ("Imagery:WorkTimeout", "00:00:00.2"));
 
-        DrawingReport report = await server.Client().DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
         Assert.Equal(RefusalTypes.Timeout, report.Failure!.Type);
         Assert.Single(engine.Stopped);
@@ -251,13 +253,13 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task StartDrawing_PastTheMostUnfinished_IsRefused()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true), ("Imagery:MostUnfinished", "2"));
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true), ("Imagery:MostUnfinished", "2"));
         ImageryClient client = server.Client();
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "1" });
-        await client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "2" });
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "1" });
+        await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "2" });
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" }));
-        DrawingReport other = await server.Client(HostedServer.KeynexKey).StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" });
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" }));
+        DrawingReport other = await server.Client(HostedServer.KeynexKey).Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" });
 
         Assert.Equal(RefusalTypes.TooMany, refused.Refusal.Type);
         Assert.Equal(DrawingState.Waiting, other.State);
@@ -268,15 +270,15 @@ public sealed class DrawingFlowTests : IDisposable
     public async Task Restart_InTheMiddleOfADrawing_DrawsItAgain()
     {
         Guid id = Guid.CreateVersion7();
-        HeldEngine stopped = new(isHolding: true);
+        HeldDrawingEngine stopped = new(isHolding: true);
 
         await using (HostedServer first = new(_folder, stopped))
         {
-            await first.Client().StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [5] });
+            await first.Client().Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [5] });
             await Eventually.TrueAsync(() => !stopped.Begun.IsEmpty);
         }
 
-        await using HostedServer second = new(_folder, new HeldEngine());
+        await using HostedServer second = new(_folder, new HeldDrawingEngine());
         DrawingReport report = await FinishedAsync(second.Client(), id);
 
         Assert.Single(stopped.Stopped);
@@ -287,10 +289,10 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Recover_AfterTheServerDiedTooManyTimes_GivesTheDrawingUp()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(isHolding: true));
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true));
         ImageryClient client = server.Client();
         Guid id = Guid.CreateVersion7();
-        await client.StartDrawingAsync(id, new DrawingRequest { Prompt = "a lemon" });
+        await client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon" });
         LineDesk desk = server.Part<LineDesk>();
         LineStore store = server.Part<LineStore>();
 
@@ -298,26 +300,26 @@ public sealed class DrawingFlowTests : IDisposable
         {
             await Eventually.TrueAsync(() => store.CountIn(WorkState.Running) == 1);
             desk.Recover();
-            Assert.Equal(DrawingState.Waiting, (await client.FindDrawingAsync(id))!.State);
+            Assert.Equal(DrawingState.Waiting, (await client.Drawings.FindAsync(id))!.State);
             store.TakeNext(DateTimeOffset.UtcNow);
         }
 
         desk.Recover();
 
-        Assert.Equal(RefusalTypes.Interrupted, (await client.FindDrawingAsync(id))!.Failure!.Type);
+        Assert.Equal(RefusalTypes.Interrupted, (await client.Drawings.FindAsync(id))!.Failure!.Type);
     }
 
     [Fact]
     public async Task RemoveExpired_PastTheKeepingTime_ForgetsTheDrawingAndItsPictures()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(), ("Imagery:KeptFor", "00:00:00.001"));
-        DrawingReport report = await server.Client().DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:KeptFor", "00:00:00.001"));
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
         string stray = Directory.CreateDirectory(Path.Combine(_folder.Data, "pictures", Guid.NewGuid().ToString("D"))).FullName;
         await Task.Delay(20);
 
         server.Part<LineDesk>().RemoveExpired();
 
-        Assert.Null(await server.Client().FindDrawingAsync(report.Id));
+        Assert.Null(await server.Client().Drawings.FindAsync(report.Id));
         Assert.False(Directory.Exists(stray));
         Assert.Empty(Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")));
     }
@@ -325,10 +327,10 @@ public sealed class DrawingFlowTests : IDisposable
     private static async Task<DrawingReport> FinishedAsync(ImageryClient client, Guid id)
     {
         using CancellationTokenSource limit = new(Wait);
-        DrawingReport? report = await client.FindDrawingAsync(id, cancellationToken: limit.Token);
+        DrawingReport? report = await client.Drawings.FindAsync(id, cancellationToken: limit.Token);
 
         while (report is { State: DrawingState.Waiting or DrawingState.Drawing })
-            report = await client.FindDrawingAsync(id, TimeSpan.FromSeconds(5), limit.Token);
+            report = await client.Drawings.FindAsync(id, TimeSpan.FromSeconds(5), limit.Token);
 
         return report ?? throw new InvalidOperationException("The drawing is gone.");
     }

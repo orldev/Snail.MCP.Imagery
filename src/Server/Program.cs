@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
+using Snail.Imagery.Server.Adapters.Onnx;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Extensions;
-using Snail.Imagery.Server.Silhouettes;
 
 if (args is [CuttingProgram.Command, string folder])
     return CuttingProgram.Run(folder);

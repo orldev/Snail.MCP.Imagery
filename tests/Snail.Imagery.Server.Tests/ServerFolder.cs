@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Options;
 using SkiaSharp;
+using Snail.Imagery.Server.Adapters.HuggingFace;
 using Snail.Imagery.Server.Configuration;
-using Snail.Imagery.Server.Models;
+using Snail.Imagery.Server.Domain.Models;
 using Snail.Imagery.Testing;
 using Snail.Toolkit.Imagery.Models;
 

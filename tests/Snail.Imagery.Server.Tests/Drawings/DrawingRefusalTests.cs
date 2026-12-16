@@ -1,7 +1,8 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
-using Snail.Imagery.Server.Line;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 
@@ -33,10 +34,10 @@ public sealed class DrawingRefusalTests : IDisposable
     [MemberData(nameof(Impossible))]
     public async Task StartDrawing_ThatCannotBeDrawn_IsRefusedForItsArguments(DrawingRequest request)
     {
-        HeldEngine engine = new();
+        HeldDrawingEngine engine = new();
         await using HostedServer server = new(_folder, engine);
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartDrawingAsync(Guid.CreateVersion7(), request));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(Guid.CreateVersion7(), request));
 
         Assert.Equal((HttpStatusCode.BadRequest, RefusalTypes.Arguments), (refused.StatusCode, refused.Refusal.Type));
         Assert.Empty(engine.Begun);
@@ -55,7 +56,7 @@ public sealed class DrawingRefusalTests : IDisposable
     [InlineData("""{"prompt":"a","urgency":99}""")]
     public async Task Put_ABodyThatIsNotADrawing_IsRefusedForItsArguments(string body)
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Put, $"/drawings/{Guid.NewGuid()}", HttpStatusCode.BadRequest, body);
 
@@ -66,7 +67,7 @@ public sealed class DrawingRefusalTests : IDisposable
     [Fact]
     public async Task Put_WithOnlyAPrompt_IsDrawnTheUsualWay()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         string address = $"/drawings/{Guid.NewGuid()}";
 
         JsonNode asked = await SentAsync(server, HttpMethod.Put, address, HttpStatusCode.Accepted, """{"prompt":"a lemon"}""");
@@ -81,7 +82,7 @@ public sealed class DrawingRefusalTests : IDisposable
     [Fact]
     public async Task Put_JsonThatCurlCallsAForm_IsReadAsJson()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         using HttpClient http = server.CreateClient();
         http.DefaultRequestHeaders.Authorization = new("Bearer", HostedServer.FolioKey);
         using StringContent body = new("""{"prompt":"a lemon"}""", Encoding.UTF8, "application/x-www-form-urlencoded");
@@ -98,7 +99,7 @@ public sealed class DrawingRefusalTests : IDisposable
     [InlineData("NaN")]
     public async Task Get_WithAWaitThatIsNotOne_IsRefusedForItsArguments(string wait)
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Get, $"/drawings/{Guid.NewGuid()}?wait={wait}", HttpStatusCode.BadRequest);
 
@@ -111,7 +112,7 @@ public sealed class DrawingRefusalTests : IDisposable
     [InlineData("/drawings/not-a-guid")]
     public async Task Get_AnUnknownAddress_IsRefusedForItsArguments(string address)
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Get, address, HttpStatusCode.NotFound);
 
@@ -122,9 +123,9 @@ public sealed class DrawingRefusalTests : IDisposable
     public async Task StartDrawing_WithAModelThatIsNotInstalled_SaysSo()
     {
         using ServerFolder empty = new(hasModel: false);
-        await using HostedServer server = new(empty, new HeldEngine());
+        await using HostedServer server = new(empty, new HeldDrawingEngine());
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartDrawingAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "a lemon" }));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "a lemon" }));
 
         Assert.Equal(RefusalTypes.NotInstalled, refused.Refusal.Type);
     }

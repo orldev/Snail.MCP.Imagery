@@ -17,11 +17,11 @@ public sealed class InstallationTests : IDisposable
     [Fact]
     public async Task InstallModel_UntilItIsThere_LetsItDraw()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = new HeldWeights(_folder) };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = new HeldWeights(_folder) };
         ImageryClient client = server.Client();
 
-        ImageryModel model = await client.InstallModelAsync(Wanted);
-        DrawingReport drawn = await client.DrawAsync(new DrawingRequest { Prompt = "a lemon", Model = Wanted });
+        ImageryModel model = await client.Models.InstallAsync(Wanted);
+        DrawingReport drawn = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Model = Wanted });
 
         Assert.True(model is { IsInstalled: true, Installation: null });
         Assert.Equal((DrawingState.Drawn, 9, ServerFolder.ZImage.Revision), (drawn.State, drawn.Steps, drawn.Revision));
@@ -31,13 +31,13 @@ public sealed class InstallationTests : IDisposable
     public async Task StartInstallingModel_Twice_DownloadsOnce()
     {
         HeldWeights weights = new(_folder, isHolding: true);
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = weights };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient client = server.Client();
 
-        ImageryModel first = await client.StartInstallingModelAsync(Wanted);
-        ImageryModel second = await client.StartInstallingModelAsync(Wanted);
+        ImageryModel first = await client.Models.StartInstallingAsync(Wanted);
+        ImageryModel second = await client.Models.StartInstallingAsync(Wanted);
         weights.LetGo();
-        ImageryModel installed = await client.InstallModelAsync(Wanted);
+        ImageryModel installed = await client.Models.InstallAsync(Wanted);
 
         Assert.Equal(first.Installation!.AskedAt, second.Installation!.AskedAt);
         Assert.True(installed.IsInstalled);
@@ -48,26 +48,26 @@ public sealed class InstallationTests : IDisposable
     public async Task FindModel_WhileItIsDownloaded_SaysHowMuchIsThere()
     {
         HeldWeights weights = new(_folder, isHolding: true);
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = weights };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient client = server.Client();
-        await client.StartInstallingModelAsync(Wanted);
+        await client.Models.StartInstallingAsync(Wanted);
         await Eventually.TrueAsync(() => !weights.Begun.IsEmpty);
 
         WriteIncomplete(500);
 
-        Assert.Equal(500, (await client.FindModelAsync(Wanted))!.Installation!.DoneBytes);
+        Assert.Equal(500, (await client.Models.FindAsync(Wanted))!.Installation!.DoneBytes);
     }
 
     [Fact]
     public async Task InstallModel_WhenItFails_SaysWhyAndCanBeAskedAgain()
     {
         HeldWeights weights = new(_folder) { Failure = new ImageryRefusal("no network", null, RefusalTypes.Engine) };
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = weights };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient client = server.Client();
 
-        ImageryModel failed = await client.InstallModelAsync(Wanted);
+        ImageryModel failed = await client.Models.InstallAsync(Wanted);
         weights.Failure = null;
-        ImageryModel installed = await client.InstallModelAsync(Wanted);
+        ImageryModel installed = await client.Models.InstallAsync(Wanted);
 
         Assert.Equal("no network", failed.Installation!.Failure!.Error);
         Assert.True(installed.IsInstalled);
@@ -77,9 +77,9 @@ public sealed class InstallationTests : IDisposable
     [Fact]
     public async Task InstallModel_ThatArrivesInPart_Fails()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = new HeldWeights(_folder) { Bytes = 10 } };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = new HeldWeights(_folder) { Bytes = 10 } };
 
-        ImageryModel model = await server.Client().InstallModelAsync(Wanted);
+        ImageryModel model = await server.Client().Models.InstallAsync(Wanted);
 
         Assert.False(model.IsInstalled);
         Assert.Contains("bytes are missing", model.Installation!.Failure!.Error, StringComparison.Ordinal);
@@ -90,15 +90,15 @@ public sealed class InstallationTests : IDisposable
     {
         HeldWeights first = new(_folder, isHolding: true);
 
-        await using (HostedServer server = new(_folder, new HeldEngine()) { Weights = first })
+        await using (HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = first })
         {
-            await server.Client().StartInstallingModelAsync(Wanted);
+            await server.Client().Models.StartInstallingAsync(Wanted);
             await Eventually.TrueAsync(() => !first.Begun.IsEmpty);
             WriteIncomplete(500);
         }
 
-        await using HostedServer restarted = new(_folder, new HeldEngine()) { Weights = new HeldWeights(_folder) };
-        ImageryModel? model = await restarted.Client().FindModelAsync(Wanted, TimeSpan.FromSeconds(20));
+        await using HostedServer restarted = new(_folder, new HeldDrawingEngine()) { Weights = new HeldWeights(_folder) };
+        ImageryModel? model = await restarted.Client().Models.FindAsync(Wanted, TimeSpan.FromSeconds(20));
 
         Assert.True(model!.IsInstalled);
         Assert.Single(Directory.GetFiles(Path.Combine(_folder.FolderOf(ServerFolder.ZImage), "blobs")));
@@ -107,9 +107,9 @@ public sealed class InstallationTests : IDisposable
     [Fact]
     public async Task StartInstallingModel_WithNoRoomOnTheDisk_IsRefused()
     {
-        await using HostedServer server = new(_folder, new HeldEngine(), ("Imagery:SpareBytes", $"{long.MaxValue}")) { Weights = new HeldWeights(_folder) };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:SpareBytes", $"{long.MaxValue}")) { Weights = new HeldWeights(_folder) };
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartInstallingModelAsync(Wanted));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Models.StartInstallingAsync(Wanted));
 
         Assert.Equal((HttpStatusCode.InsufficientStorage, RefusalTypes.NoSpace), (refused.StatusCode, refused.Refusal.Type));
     }
@@ -117,9 +117,9 @@ public sealed class InstallationTests : IDisposable
     [Fact]
     public async Task StartInstallingModel_Unknown_IsRefused()
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = new HeldWeights(_folder) };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = new HeldWeights(_folder) };
 
-        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().StartInstallingModelAsync("sdxl"));
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Models.StartInstallingAsync("sdxl"));
 
         Assert.Equal(RefusalTypes.NotFound, refused.Refusal.Type);
         Assert.Contains("flux2-klein-4b", refused.Refusal.Hint, StringComparison.Ordinal);
@@ -129,14 +129,14 @@ public sealed class InstallationTests : IDisposable
     public async Task Models_WithAKeyThatMayOnlyDraw_AreReadAndNotManaged()
     {
         HeldWeights weights = new(_folder);
-        await using HostedServer server = new(_folder, new HeldEngine()) { Weights = weights };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient keynex = server.Client(HostedServer.KeynexKey);
 
-        ImageryException install = await Assert.ThrowsAsync<ImageryException>(() => keynex.StartInstallingModelAsync(Wanted));
-        ImageryException removal = await Assert.ThrowsAsync<ImageryException>(() => keynex.TryRemoveModelAsync("flux2-klein-4b", evenIfUsed: true));
+        ImageryException install = await Assert.ThrowsAsync<ImageryException>(() => keynex.Models.StartInstallingAsync(Wanted));
+        ImageryException removal = await Assert.ThrowsAsync<ImageryException>(() => keynex.Models.TryRemoveAsync("flux2-klein-4b", evenIfUsed: true));
 
         Assert.Equal((RefusalTypes.Forbidden, RefusalTypes.Forbidden), (install.Refusal.Type, removal.Refusal.Type));
-        Assert.True((await keynex.GetModelsAsync())[0].IsInstalled);
+        Assert.True((await keynex.Models.GetAllAsync())[0].IsInstalled);
         Assert.Empty(weights.Begun);
     }
 

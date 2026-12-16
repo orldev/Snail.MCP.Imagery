@@ -47,7 +47,7 @@ public sealed class EnlargementRefusalTests : IDisposable
 
     private async Task<JsonNode> IsRefusedAsync(string request, byte[] picture, HttpStatusCode status, string type)
     {
-        await using HostedServer server = new(_folder, new HeldEngine()) { Enlarger = new HeldEnlarger() };
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EnlargementEngine = new HeldEnlargementEngine() };
         using HttpClient http = server.CreateClient();
         using MultipartFormDataContent body = new() { { new StringContent(request), "request" }, { new ByteArrayContent(picture), "picture", "p.png" } };
         http.DefaultRequestHeaders.Authorization = new("Bearer", HostedServer.FolioKey);

@@ -1,16 +1,11 @@
-using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using Snail.Imagery.Server.Access;
+using Snail.Imagery.Server.Adapters.Http;
+using Snail.Imagery.Server.Adapters.Pictures;
+using Snail.Imagery.Server.Application;
+using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Configuration;
-using Snail.Imagery.Server.Cutouts;
-using Snail.Imagery.Server.Drawings;
-using Snail.Imagery.Server.Engines;
-using Snail.Imagery.Server.Enlargements;
-using Snail.Imagery.Server.Line;
-using Snail.Imagery.Server.Models;
-using Snail.Imagery.Server.Pictures;
-using Snail.Toolkit.Imagery;
+using Snail.Imagery.Server.Domain;
 
 namespace Snail.Imagery.Server.Extensions;
 
@@ -29,23 +24,15 @@ internal static class ServerRegistration
             services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = MostBodyBytes);
 
             services.TryAddSingleton(TimeProvider.System);
-            services.TryAddSingleton<IPaintEngine, MfluxEngine>();
-            services.TryAddSingleton<ICutoutEngine, OnnxEngine>();
-            services.TryAddSingleton<IEnlargingEngine, MfluxEngine>();
-            services.AddSingleton<ClientKeys>();
-            services.AddSingleton<ModelShelf>();
-            services.TryAddSingleton<IWeightSource, HuggingFaceHub>();
-            services.AddSingleton<ModelDesk>();
-            services.AddSingleton<PictureFolders>();
-            services.AddSingleton<LineStore>();
             services.AddSingleton<Changes>();
-            services.AddSingleton<LineDesk>();
-            services.AddSingleton<Painter>();
-            services.AddSingleton<Cutter>();
-            services.AddSingleton<Enlarger>();
-            services.AddHostedService<Worker>();
-            services.AddHostedService<Installer>();
-            services.AddHostedService<Sweeper>();
+            services.AddSingleton<ClientKeys>();
+            services.AddSingleton<IPictureFolders, PictureFolders>();
+
+            services.AddLine();
+            services.AddModels();
+            services.AddDrawings();
+            services.AddCutouts();
+            services.AddEnlargements();
 
             return services;
         }
@@ -68,26 +55,10 @@ internal static class ServerRegistration
             app.MapCutouts();
             app.MapEnlargements();
             app.MapModels();
-            app.MapGet("/status", Status);
-            app.MapGet("/health", () => TypedResults.Text("ok")).AllowAnonymous();
-            app.MapFallback(() => Refusals.NoAddress.ToResult());
+            app.MapStatus();
+            app.MapFallback(() => new Refused(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());
 
             return app;
         }
-    }
-
-    private static IResult Status(Caller caller, LineStore store, PictureFolders pictures, IPaintEngine engine)
-    {
-        ImageryStatus status = new()
-        {
-            Version = typeof(ServerRegistration).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0],
-            Client = caller.Name,
-            Engine = engine.Version,
-            IsBusy = store.CountIn(WorkState.Running) > 0,
-            Waiting = store.CountIn(WorkState.Waiting),
-            FreeBytes = pictures.FreeBytes
-        };
-
-        return TypedResults.Json(status, ServerJson.Default.ImageryStatus);
     }
 }

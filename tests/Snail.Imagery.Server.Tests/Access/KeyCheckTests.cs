@@ -19,7 +19,7 @@ public sealed class KeyCheckTests : IDisposable
     [InlineData("folioKey1")]
     public async Task Get_WithoutAKnownKey_IsRefused(string? header)
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         using HttpClient http = server.CreateClient();
 
         if (header is not null)
@@ -33,14 +33,14 @@ public sealed class KeyCheckTests : IDisposable
     [Fact]
     public async Task Drawing_OfAnotherClient_IsNotThere()
     {
-        await using HostedServer server = new(_folder, new HeldEngine());
-        DrawingReport report = await server.Client().DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
         ImageryClient other = server.Client(HostedServer.KeynexKey);
 
-        Assert.Null(await other.FindDrawingAsync(report.Id));
-        Assert.Null(await other.ReadPictureAsync(report.Id, 1));
-        Assert.Null(await other.ReadPictureAsync(report.Id, 1, PictureForm.Preview));
-        Assert.False(await other.TryRemoveDrawingAsync(report.Id));
-        Assert.NotNull(await server.Client().ReadPictureAsync(report.Id, 1));
+        Assert.Null(await other.Drawings.FindAsync(report.Id));
+        Assert.Null(await other.Drawings.ReadPictureAsync(report.Id, 1));
+        Assert.Null(await other.Drawings.ReadPictureAsync(report.Id, 1, PictureForm.Preview));
+        Assert.False(await other.Drawings.TryRemoveAsync(report.Id));
+        Assert.NotNull(await server.Client().Drawings.ReadPictureAsync(report.Id, 1));
     }
 }

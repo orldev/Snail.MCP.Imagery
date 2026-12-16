@@ -68,7 +68,7 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
         try
         {
             byte[] picture = await File.ReadAllBytesAsync(place.Picture, cancellationToken);
-            CutoutReport report = await imagery.CutOutAsync(picture, request, new Told(progress), cancellationToken);
+            CutoutReport report = await imagery.Cutouts.CutOutAsync(picture, request, new Told(progress), cancellationToken);
 
             if (report.Failure is { } failure)
                 return ImageryFailures.Of(failure);
@@ -82,7 +82,7 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
                 previews.Add(await BytesAsync(imagery, report.Id, silhouette.Number, SilhouetteForm.Preview, cancellationToken));
             }
 
-            await ServerCopies.DropAsync(token => imagery.TryRemoveCutoutAsync(report.Id, token), cancellationToken);
+            await ServerCopies.DropAsync(token => imagery.Cutouts.TryRemoveAsync(report.Id, token), cancellationToken);
 
             return saved.Count == 0 ? NothingFound(request) : Answer.Ok(Removed(report, request, saved));
         }
@@ -127,7 +127,7 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
     }
 
     private static async Task<byte[]> BytesAsync(IImageryClient imagery, Guid cutout, int number, SilhouetteForm form, CancellationToken cancellationToken) =>
-        await imagery.ReadSilhouetteAsync(cutout, number, form, cancellationToken)
+        await imagery.Cutouts.ReadSilhouetteAsync(cutout, number, form, cancellationToken)
         ?? throw new IOException($"the server no longer has silhouette {number} of the cutout {cutout}");
 
     private static AnswerFailure? ProblemOfPicture(string picture)

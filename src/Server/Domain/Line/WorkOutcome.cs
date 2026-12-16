@@ -1,0 +1,27 @@
+using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Cutouts;
+using Snail.Toolkit.Imagery.Drawings;
+
+namespace Snail.Imagery.Server.Domain.Line;
+
+/// <summary>What a piece of work ended with: pictures, silhouettes, or a failure.</summary>
+internal sealed record WorkOutcome
+{
+    /// <summary>The pictures of a drawing, or the one an enlargement made.</summary>
+    public IReadOnlyList<DrawnPicture> Pictures { get; set; } = [];
+
+    /// <summary>The silhouettes of a cutout.</summary>
+    public IReadOnlyList<Silhouette> Silhouettes { get; set; } = [];
+
+    /// <summary>Why it failed; null when it did not.</summary>
+    public ImageryRefusal? Failure { get; init; }
+
+    /// <summary>The revision of the weights it was done with.</summary>
+    public string? Revision { get; init; }
+
+    /// <summary>The program that did it.</summary>
+    public string? Engine { get; init; }
+
+    /// <summary>An outcome with nothing but a reason.</summary>
+    public static WorkOutcome Failed(ImageryRefusal reason) => new() { Failure = reason };
+}

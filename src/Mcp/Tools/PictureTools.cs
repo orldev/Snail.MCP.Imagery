@@ -73,7 +73,7 @@ public sealed class PictureTools(Jobs jobs, IImageryClient? imagery = null)
     {
         try
         {
-            DrawingReport report = await imagery.DrawAsync(request, new Told(progress), cancellationToken);
+            DrawingReport report = await imagery.Drawings.DrawAsync(request, new Told(progress), cancellationToken);
 
             if (report.Failure is { } failure)
                 return ImageryFailures.Of(failure);
@@ -87,7 +87,7 @@ public sealed class PictureTools(Jobs jobs, IImageryClient? imagery = null)
                 previews.Add(await BytesAsync(imagery, report.Id, picture.Number, PictureForm.Preview, cancellationToken));
             }
 
-            await ServerCopies.DropAsync(token => imagery.TryRemoveDrawingAsync(report.Id, token), cancellationToken);
+            await ServerCopies.DropAsync(token => imagery.Drawings.TryRemoveAsync(report.Id, token), cancellationToken);
             double seconds = ServerCopies.SecondsBetween(report.StartedAt, report.EndedAt);
 
             return Answer.Ok(new Generated(saved, report.Model, report.Steps, report.Engine, seconds));
@@ -111,7 +111,7 @@ public sealed class PictureTools(Jobs jobs, IImageryClient? imagery = null)
     }
 
     private static async Task<byte[]> BytesAsync(IImageryClient imagery, Guid drawing, int number, PictureForm form, CancellationToken cancellationToken) =>
-        await imagery.ReadPictureAsync(drawing, number, form, cancellationToken)
+        await imagery.Drawings.ReadPictureAsync(drawing, number, form, cancellationToken)
         ?? throw new IOException($"the server no longer has picture {number} of the drawing {drawing}");
 
     /// <remarks>What the server checks is left to the server; here is only what it never hears of.</remarks>

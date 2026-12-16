@@ -5,14 +5,13 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Snail.Imagery.Server.Engines;
-using Snail.Imagery.Server.Models;
+using Snail.Imagery.Server.Application.Ports;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Tests;
 
 /// <summary>The whole server in memory over a folder of its own, with an engine the test holds.</summary>
-internal sealed class HostedServer(ServerFolder folder, IPaintEngine engine, params (string Name, string Value)[] settings) : WebApplicationFactory<Program>
+internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, params (string Name, string Value)[] settings) : WebApplicationFactory<Program>
 {
     public const string FolioKey = "folioKey1";
 
@@ -30,10 +29,10 @@ internal sealed class HostedServer(ServerFolder folder, IPaintEngine engine, par
     public IWeightSource? Weights { get; init; }
 
     /// <summary>What cuts; the real one over the folder's networks when null.</summary>
-    public ICutoutEngine? Cutter { get; init; }
+    public ICutoutEngine? CutoutEngine { get; init; }
 
     /// <summary>What makes pictures larger; the real one over the folder's programs when null.</summary>
-    public IEnlargingEngine? Enlarger { get; init; }
+    public IEnlargementEngine? EnlargementEngine { get; init; }
 
     public T Part<T>() where T : notnull => Services.GetRequiredService<T>();
 
@@ -55,29 +54,15 @@ internal sealed class HostedServer(ServerFolder folder, IPaintEngine engine, par
         builder.ConfigureLogging(logging => logging.ClearProviders());
         builder.ConfigureServices(services => services.AddSingleton(engine));
 
-        if (Cutter is not null)
-            builder.ConfigureServices(services => services.AddSingleton(Cutter));
+        if (CutoutEngine is not null)
+            builder.ConfigureServices(services => services.AddSingleton(CutoutEngine));
 
-        if (Enlarger is not null)
-            builder.ConfigureServices(services => services.AddSingleton(Enlarger));
+        if (EnlargementEngine is not null)
+            builder.ConfigureServices(services => services.AddSingleton(EnlargementEngine));
 
         if (Weights is not null)
             builder.ConfigureServices(services => services.AddSingleton(Weights));
     }
 
     private static string HashOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-}
-
-/// <summary>Waiting for what another thread does, with a limit.</summary>
-internal static class Eventually
-{
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
-
-    public static async Task TrueAsync(Func<bool> condition)
-    {
-        using CancellationTokenSource limit = new(Limit);
-
-        while (!condition())
-            await Task.Delay(10, limit.Token);
-    }
 }

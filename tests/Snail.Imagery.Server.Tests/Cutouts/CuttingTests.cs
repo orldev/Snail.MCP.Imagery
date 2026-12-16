@@ -19,13 +19,13 @@ public sealed class CuttingTests : IDisposable
     public async Task CutOut_TheSubject_LeavesItOnTransparency()
     {
         _folder.InstallNetworks(ServerFolder.BiRefNet);
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
-        CutoutReport report = await client.CutOutAsync(Scene(Left), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
-        using SKBitmap cutout = SKBitmap.Decode(await client.ReadSilhouetteAsync(report.Id, 1));
-        using SKBitmap mask = SKBitmap.Decode(await client.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
-        using SKBitmap preview = SKBitmap.Decode(await client.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Preview));
+        CutoutReport report = await client.Cutouts.CutOutAsync(Scene(Left), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
+        using SKBitmap cutout = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1));
+        using SKBitmap mask = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
+        using SKBitmap preview = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Preview));
 
         Assert.Null(report.Failure);
         Assert.StartsWith("ONNX Runtime 1.", report.Engine, StringComparison.Ordinal);
@@ -41,13 +41,13 @@ public sealed class CuttingTests : IDisposable
     public async Task CutOut_ByBoxes_FindsTheThingInEach()
     {
         _folder.InstallNetworks(ServerFolder.Sam);
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
         CutoutRequest request = new() { Boxes = [new(0.58, 0.36, 0.92, 0.84), new(0.4, 0.8, 0.5, 0.95), new(0.09, 0.18, 0.31, 0.62)] };
 
-        CutoutReport report = await client.CutOutAsync(Scene(Left, Right), request);
-        using SKBitmap right = SKBitmap.Decode(await client.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
-        using SKBitmap left = SKBitmap.Decode(await client.ReadSilhouetteAsync(report.Id, 3, SilhouetteForm.Mask));
+        CutoutReport report = await client.Cutouts.CutOutAsync(Scene(Left, Right), request);
+        using SKBitmap right = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 1, SilhouetteForm.Mask));
+        using SKBitmap left = SKBitmap.Decode(await client.Cutouts.ReadSilhouetteAsync(report.Id, 3, SilhouetteForm.Mask));
 
         Assert.Null(report.Failure);
         Assert.Equal([1, 3], report.Silhouettes.Select(silhouette => silhouette.Number));
@@ -60,9 +60,9 @@ public sealed class CuttingTests : IDisposable
     public async Task CutOut_WithNothingInThePicture_FindsNothing()
     {
         _folder.InstallNetworks(ServerFolder.BiRefNet);
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
-        CutoutReport report = await server.Client().CutOutAsync(Scene(), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(Scene(), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
 
         Assert.Equal((CutoutState.Cut, 0), (report.State, report.Silhouettes.Count));
     }
@@ -72,10 +72,10 @@ public sealed class CuttingTests : IDisposable
     public async Task CutOut_OfADamagedPicture_Fails()
     {
         _folder.InstallNetworks(ServerFolder.BiRefNet);
-        await using HostedServer server = new(_folder, new HeldEngine());
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
         byte[] whole = Scene(Left);
 
-        CutoutReport report = await server.Client().CutOutAsync(whole.AsMemory(0, whole.Length / 2), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(whole.AsMemory(0, whole.Length / 2), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
 
         Assert.Equal(CutoutState.Failed, report.State);
         Assert.Contains("damaged", report.Failure!.Error, StringComparison.Ordinal);
