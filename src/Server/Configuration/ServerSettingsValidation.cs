@@ -50,6 +50,9 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
         if (settings.EditingTimeout <= TimeSpan.Zero || settings.EditingTimeout > TimeSpan.FromDays(1))
             yield return $"{NameOf(nameof(settings.EditingTimeout))} is {settings.EditingTimeout}; it is more than zero and at most a day.";
 
+        if (settings.StallTimeout <= TimeSpan.Zero || settings.StallTimeout > TimeSpan.FromDays(1))
+            yield return $"{NameOf(nameof(settings.StallTimeout))} is {settings.StallTimeout}; it is more than zero and at most a day.";
+
         if (settings.KeptFor <= TimeSpan.Zero)
             yield return $"{NameOf(nameof(settings.KeptFor))} is {settings.KeptFor}; it is more than zero.";
 

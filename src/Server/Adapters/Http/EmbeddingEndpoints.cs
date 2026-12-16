@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Options;
-using Snail.Imagery.Server.Adapters.Pictures;
 using Snail.Imagery.Server.Application.Embeddings;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Models;
 using Snail.Imagery.Server.Domain.Pictures;
+using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Embeddings;
 using Snail.Toolkit.Imagery.Models;
 
@@ -66,31 +66,20 @@ internal static class EmbeddingEndpoints
         if (EmbeddingRules.ProblemOf(sent.Request, sent.Files.Count) is { } problem)
             return problem.ToResult();
 
+        using TakenFiles taken = new(pictures);
         List<ArrivedPicture> arrived = [];
 
-        try
+        foreach (IFormFile file in sent.Files)
         {
-            foreach (IFormFile file in sent.Files)
-                arrived.Add(await TakenInAsync(file, arrived.Count + 1, pictures, cancellationToken));
+            ImageryRefusal? unfit = SourcePicture.ProblemOf(await taken.TakeInAsync(file, cancellationToken));
+            arrived.Add(new ArrivedPicture(taken.Paths.Count, taken.Paths[^1], unfit));
+        }
 
-            return AnswerOf(await desk.EmbedAsync(caller.Name, ModelFor(sent.Request.Model, settings), arrived, cancellationToken));
-        }
-        finally
-        {
-            arrived.ForEach(picture => pictures.Discard(picture.File));
-        }
+        return AnswerOf(await desk.EmbedAsync(caller.Name, ModelFor(sent.Request.Model, settings), arrived, cancellationToken));
     }
 
     private static KnownModel ModelFor(string? name, ServerSettings settings) => ModelCatalog.Find(name ?? settings.DefaultFor(ModelPurpose.Embedding))!;
 
     private static IResult AnswerOf(Embedded embedded) =>
         embedded.Report is null ? embedded.Refusal!.ToResult() : TypedResults.Json(embedded.Report, ServerJson.Default.EmbeddingReport);
-
-    private static async Task<ArrivedPicture> TakenInAsync(IFormFile file, int number, IPictureFolders pictures, CancellationToken cancellationToken)
-    {
-        await using Stream arriving = file.OpenReadStream();
-        string taken = await pictures.TakeInAsync(arriving, cancellationToken);
-
-        return new ArrivedPicture(number, taken, SourcePicture.ProblemOf(SourceFile.Read(taken)));
-    }
 }

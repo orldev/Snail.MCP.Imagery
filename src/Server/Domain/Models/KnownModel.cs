@@ -28,7 +28,7 @@ internal sealed record KnownModel
     public required IReadOnlyList<string> Files { get; init; }
 
     /// <summary>One more file, from a repository of its own, that teaches the model to draw in fewer steps; null for a model without one.</summary>
-    /// <remarks>It belongs to the model and not to a request: without it the number of steps in <see cref="Drawing"/> is too small.</remarks>
+    /// <remarks>It belongs to the model and not to a request: without it the number of steps in <see cref="UsualSteps"/> is too small.</remarks>
     public WeightPart? Adapter { get; init; }
 
     /// <summary>Everything that has to be on the disk to run it.</summary>
@@ -46,8 +46,8 @@ internal sealed record KnownModel
     /// <remarks>Exact, for it is also how a whole model is told from one whose download stopped in the middle.</remarks>
     public required long Bytes { get; init; }
 
-    /// <summary>How it draws; null for a model that does not.</summary>
-    public DrawingHabits? Drawing { get; init; }
+    /// <summary>Steps it draws in when a request names none; null for a model that does not draw.</summary>
+    public int? UsualSteps { get; init; }
 
     /// <summary>How many numbers its vectors have; null for a model that makes none.</summary>
     public int? Dimensions { get; init; }

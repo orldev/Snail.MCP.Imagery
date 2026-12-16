@@ -56,6 +56,16 @@ dotnet publish src/Server -c Release -r osx-arm64 -o <folder>
 SNAIL_IMAGERY_SETTINGS=~/.snail-imagery/settings.json <folder>/snail-imagery-server
 ```
 
+To have it start at login and again whenever it ends, give it to launchd. The job is
+[deploy/s3l.imagery.server.plist](deploy/s3l.imagery.server.plist), which expects the program in `~/.snail-imagery/server`;
+`{{HOME}}` in it stands for the home folder:
+
+```bash
+mkdir -p ~/.snail-imagery/logs
+sed "s#{{HOME}}#$HOME#g" deploy/s3l.imagery.server.plist > ~/Library/LaunchAgents/s3l.imagery.server.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/s3l.imagery.server.plist
+```
+
 Make a key for each client. The client keeps the key, the server keeps only its hash:
 
 ```bash
@@ -89,8 +99,9 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | `DefaultBoxesModel` | the same for cutting out by boxes | `sam-vit-b` |
 | `DefaultEnlargingModel` | the same for making pictures larger | `seedvr2-3b` |
 | `DefaultEmbeddingModel` | the same for turning pictures and words into vectors | `siglip2-base-224` |
-| `WorkTimeout` | the longest one drawing from words, one cutout or one enlargement may take | 10 minutes |
+| `WorkTimeout` | the longest each picture of a drawing from words, one cutout or one enlargement may take | 10 minutes |
 | `EditingTimeout` | the longest each picture of a drawing from photos may take | 30 minutes |
+| `StallTimeout` | how long the download of a model may go without a new byte before it is given up | 10 minutes |
 | `KeptFor` | how long finished pictures are kept | a day |
 | `MostUnfinished` | unfinished work of one client, of every kind together | 50 |
 
@@ -171,7 +182,7 @@ Pictures are kept for `KeptFor` after the work is finished and then deleted with
 before. What a client sent is deleted as soon as its work is finished. The server looks every ten minutes.
 
 An error is always `{"error": …, "hint": …, "type": …}`. The line survives a restart: work that was in the middle
-is done again, and given up after three deaths of the server. Prompts and pictures are never written to the log.
+is done again, and given up after three interruptions. Prompts and pictures are never written to the log.
 
 ### Its models
 
@@ -220,3 +231,10 @@ The server is laid out in layers: `Domain` holds records and what is known witho
 the desks and the kinds of work, with what they need of the outside as interfaces in `Ports`, and `Adapters` speak HTTP,
 SQLite, SkiaSharp, mflux, `hf` and ONNX Runtime. A new kind of work brings a `WorkTask`, a `KindOfWork` and its
 registration in `Extensions`; the line and its worker do not change.
+
+The MCP server has the same layers: the methods of `Tools` only pass a call on, `Application` checks it and does the work,
+with the disk and the memory of vectors as interfaces in `Ports`, and `Adapters` hold both. Work that takes time is an
+`Errand`, checked before its job begins.
+
+`benchmarks` measures what a search costs on this machine and what a tool costs without the network; the numbers to compare
+with lie in `benchmarks/baseline`.

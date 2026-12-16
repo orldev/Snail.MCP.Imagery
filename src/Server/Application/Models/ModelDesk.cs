@@ -70,27 +70,24 @@ internal sealed class ModelDesk(
     }
 
     /// <summary>Removes a model: stops its download and deletes its weights; null when it is gone, or why it is not.</summary>
-    /// <remarks>Not cancelled with the request: weights deleted by half are worse than either.</remarks>
+    /// <remarks>
+    /// Not cancelled with the request: weights deleted by half are worse than either. Once the model is withdrawn, whatever
+    /// fails returns it: one left withdrawn could be neither used, installed nor removed until the server was started again.
+    /// </remarks>
     public async Task<ImageryRefusal?> RemoveAsync(string client, string name, bool evenIfUsed)
     {
         if (ModelCatalog.Find(name) is not { } model)
             return Refusals.NoModel(name);
 
-        RunningInstallation? running;
-
         lock (_gate)
         {
             if (RefusalToRemove(client, model, evenIfUsed) is { } refused)
                 return refused;
-
-            book.RemoveInstallation(model.Name);
-            running = _running?.Model == model ? _running : null;
-            running?.Remove();
         }
 
         try
         {
-            await (running?.Ended ?? Task.CompletedTask);
+            await StopInstalling(model);
 
             return shelf.HasFilesOf(model) ? await weights.RemoveAsync(model, CancellationToken.None) : null;
         }
@@ -133,6 +130,33 @@ internal sealed class ModelDesk(
         }
 
         changes.Announce();
+    }
+
+    /// <summary>Lets go of an installation that is over, whether it was written down or not.</summary>
+    /// <remarks>Held on to after a failure or at the stop of the server, it would be told to stop after it was disposed.</remarks>
+    public void Release(RunningInstallation running)
+    {
+        lock (_gate)
+        {
+            if (_running == running)
+                _running = null;
+        }
+    }
+
+    /// <summary>Takes a model off the list of those asked for, and stops its download; ends once the download lets go of the files.</summary>
+    private Task StopInstalling(KnownModel model)
+    {
+        lock (_gate)
+        {
+            book.RemoveInstallation(model.Name);
+
+            if (_running is not { } running || running.Model != model)
+                return Task.CompletedTask;
+
+            running.Remove();
+
+            return running.Ended;
+        }
     }
 
     /// <remarks>The withdrawal comes last: a refusal before it leaves the model on the shelf.</remarks>
@@ -199,7 +223,7 @@ internal sealed class ModelDesk(
             License = model.License,
             IsInstalled = isInstalled,
             IsDefault = IsDefault(model),
-            UsualSteps = model.Drawing?.UsualSteps,
+            UsualSteps = model.UsualSteps,
             Bytes = model.Bytes,
             Revision = model.Revision,
             Installation = installation is null ? null : Described(model, installation),

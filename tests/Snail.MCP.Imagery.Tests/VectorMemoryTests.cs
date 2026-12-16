@@ -1,6 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using Snail.MCP.Imagery.Embeddings;
+using Snail.MCP.Imagery.Adapters.Files;
+using Snail.MCP.Imagery.Adapters.Memory;
+using Snail.MCP.Imagery.Application.Embeddings;
+using Snail.MCP.Imagery.Domain.Embeddings;
 using Snail.Sdk.Mcp.Hosting.Jobs;
+using Snail.Sdk.Mcp.Testing;
 using Snail.Toolkit.Imagery.Embeddings;
 
 namespace Snail.MCP.Imagery.Tests;
@@ -10,7 +14,9 @@ public sealed class VectorMemoryTests : IDisposable
 {
     private static readonly VectorMaker Maker = new("siglip", "r1");
 
-    private readonly string _root = Directory.CreateTempSubdirectory("vector-memory-").FullName;
+    private static readonly LocalFiles Files = new();
+
+    private readonly string _root = TestFolder.Create();
 
     private string Notes => Path.Combine(_root, "notes");
 
@@ -101,7 +107,7 @@ public sealed class VectorMemoryTests : IDisposable
     {
         int batch = EmbeddingLimits.MostPictures;
         string[] files = [.. Enumerable.Range(100, batch + 5).Select(number => Picture($"{number}.png"))];
-        PictureVectors vectors = new(Memory());
+        PictureVectors vectors = new(Memory(), Files);
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => vectors.OfAsync(new CountingEmbeddings { MostBatches = 1 }, files, Maker, new Progress<JobProgress>(), CancellationToken.None));
 
@@ -111,7 +117,7 @@ public sealed class VectorMemoryTests : IDisposable
         Assert.Equal(files, finished.Vectors.Select(picture => picture.File));
     }
 
-    private static StampedVector Made(string file, params float[] vector) => new(file, PictureStamp.Of(file)!.Value, vector);
+    private static StampedVector Made(string file, params float[] vector) => new(file, Files.StampOf(file)!.Value, vector);
 
     private string Picture(string name)
     {
@@ -124,7 +130,7 @@ public sealed class VectorMemoryTests : IDisposable
 
     private VectorMemory Memory() => LaterMemory(TimeSpan.Zero);
 
-    private VectorMemory LaterMemory(TimeSpan later) => new(Notes, new LaterTime(later), NullLogger<VectorMemory>.Instance);
+    private VectorMemory LaterMemory(TimeSpan later) => new(Notes, Files, new LaterTime(later), NullLogger<VectorMemory>.Instance);
 
     private sealed class LaterTime(TimeSpan later) : TimeProvider
     {

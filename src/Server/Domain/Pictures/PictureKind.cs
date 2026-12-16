@@ -1,4 +1,3 @@
-
 namespace Snail.Imagery.Server.Domain.Pictures;
 
 /// <summary>What a file that came of work holds.</summary>

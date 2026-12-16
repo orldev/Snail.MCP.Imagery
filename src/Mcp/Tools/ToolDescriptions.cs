@@ -88,7 +88,7 @@ internal static class ToolDescriptions
         job://imagery/search/<id> carries the result once it ends.
         """;
 
-    /// <summary>The number is <see cref="Snail.MCP.Imagery.Pictures.PictureSet.MostPictures"/>; a guard test holds the words to it.</summary>
+    /// <summary>The number is <see cref="Snail.MCP.Imagery.Adapters.Files.PictureSet.MostPictures"/>; a guard test holds the words to it.</summary>
     public const string SearchedPictures = "The absolute paths of the pictures to go through, or of folders: a folder gives every PNG, JPEG and WebP in it and below. Up to 5000 pictures in all.";
 
     /// <summary>The limit is <see cref="Snail.Toolkit.Imagery.Embeddings.EmbeddingLimits.MostTextLength"/>; a guard test holds the words to it.</summary>
@@ -96,7 +96,7 @@ internal static class ToolDescriptions
 
     public const string Like = "The absolute path of a picture to find others like; it is left out of the answer itself. Give this or words, not both.";
 
-    /// <summary>The limit is <see cref="EmbeddingTools.MostFound"/>; a guard test holds the words to it.</summary>
+    /// <summary>The limit is <see cref="Snail.MCP.Imagery.Application.Embeddings.SearchOrder.MostFound"/>; a guard test holds the words to it.</summary>
     public const string MostFound = "How many of the nearest pictures to answer with, 1 to 100; 10 when not given.";
 
     public const string EmbeddingModel = "The name of a model imagery_models lists as installed with the purpose embedding; the server's usual one when not given.";

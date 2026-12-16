@@ -66,7 +66,7 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         dd if=/dev/zero of="$folder/model.safetensors" bs=1 count=0 seek=32848304893 2>/dev/null
         """;
 
-    private readonly string _root = Directory.CreateTempSubdirectory("imagery-program-").FullName;
+    private readonly string _root = TestFolder.Create();
 
     private Process? _process;
 

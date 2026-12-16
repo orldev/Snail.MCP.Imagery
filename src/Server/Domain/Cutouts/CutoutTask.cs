@@ -13,33 +13,6 @@ internal sealed record CutoutTask(CutoutRequest Request, SourcePicture Source) :
     /// <inheritdoc/>
     public override Urgency Urgency => Request.Urgency;
 
-    /// <summary>The cutout as its client is told about it.</summary>
-    public static CutoutReport ReportOf(PlacedWork placed)
-    {
-        Work work = placed.Work;
-        CutoutTask task = (CutoutTask)work.Task;
-        CutoutReport report = new()
-        {
-            Id = work.Id,
-            State = (CutoutState)work.State,
-            Ahead = placed.Ahead,
-            Model = work.Model,
-            Revision = work.Outcome?.Revision,
-            Engine = work.Outcome?.Engine,
-            Urgency = task.Urgency,
-            Width = task.Source.Width,
-            Height = task.Source.Height,
-            AskedAt = work.AskedAt,
-            StartedAt = work.StartedAt,
-            EndedAt = work.EndedAt,
-            KeptUntil = work.KeptUntil,
-            Failure = work.Outcome?.Failure,
-            Silhouettes = work.Outcome?.Silhouettes ?? []
-        };
-
-        return report;
-    }
-
     /// <inheritdoc/>
     public override bool IsAskedLike(WorkTask other) =>
         other is CutoutTask cutout

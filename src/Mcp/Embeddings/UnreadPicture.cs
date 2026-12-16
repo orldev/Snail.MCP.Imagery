@@ -1,6 +1,0 @@
-namespace Snail.MCP.Imagery.Embeddings;
-
-/// <summary>A picture that has no vector.</summary>
-/// <param name="File">Its absolute path.</param>
-/// <param name="Reason">Why it has none.</param>
-public sealed record UnreadPicture(string File, string Reason);

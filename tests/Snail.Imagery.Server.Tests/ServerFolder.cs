@@ -4,6 +4,7 @@ using Snail.Imagery.Server.Adapters.HuggingFace;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Models;
 using Snail.Imagery.Testing;
+using Snail.Sdk.Mcp.Testing;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Tests;
@@ -40,7 +41,7 @@ internal sealed class ServerFolder : IDisposable
     /// <summary>The model that turns pictures and words into vectors.</summary>
     public static KnownModel SigLip { get; } = ModelCatalog.Find("siglip2-base-224")!;
 
-    public string Root { get; } = Directory.CreateTempSubdirectory("imagery-").FullName;
+    public string Root { get; } = TestFolder.Create();
 
     public string Data => Path.Combine(Root, "data");
 

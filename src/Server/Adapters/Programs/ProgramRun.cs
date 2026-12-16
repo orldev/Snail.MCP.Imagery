@@ -7,6 +7,9 @@ internal static class ProgramRun
 {
     private const int KeptLines = 12;
 
+    /// <summary>How long the last lines of a program that has ended are waited for.</summary>
+    private static readonly TimeSpan LastWords = TimeSpan.FromSeconds(2);
+
     /// <summary>A start with both streams read here.</summary>
     public static ProcessStartInfo StartOf(string program, IEnumerable<string> arguments) => new(program, arguments)
     {
@@ -16,30 +19,51 @@ internal static class ProgramRun
     };
 
     /// <summary>Runs a program to its end; cancelling stops it and everything it started.</summary>
+    /// <remarks>
+    /// The end is the program's own and not that of its output: <see cref="Process.WaitForExitAsync"/> waits for both, and a
+    /// child left behind with the output in its hands held the line for as long as it lived, past every limit.
+    /// </remarks>
     public static async Task<ProgramEnd> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
     {
         using Process process = new() { StartInfo = start };
         LastLines said = new(KeptLines);
         LastLines complained = new(KeptLines);
+        TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         process.OutputDataReceived += (_, line) => said.Add(line.Data);
         process.ErrorDataReceived += (_, line) => complained.Add(line.Data);
+        process.Exited += (_, _) => ended.TrySetResult();
+        process.EnableRaisingEvents = true;
 
         try
         {
             process.Start();
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
-            await process.WaitForExitAsync(cancellationToken);
+            await ended.Task.WaitAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(CancellationToken.None);
+            await ended.Task;
 
             throw;
         }
 
+        await HearOutAsync(process);
+
         return new ProgramEnd(process.ExitCode, (complained.IsEmpty ? said : complained).ToString());
+    }
+
+    private static async Task HearOutAsync(Process process)
+    {
+        try
+        {
+            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(LastWords);
+        }
+        catch (TimeoutException)
+        {
+            return;
+        }
     }
 }

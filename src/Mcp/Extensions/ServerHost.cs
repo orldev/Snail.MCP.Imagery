@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Snail.MCP.Imagery.Configuration;
-using Snail.MCP.Imagery.Embeddings;
 using Snail.Sdk.Mcp.Hosting;
 using Snail.Toolkit.Imagery.Extensions;
 
@@ -23,7 +22,7 @@ public static class ServerHost
         HostApplicationBuilder builder = McpHost.CreateBuilder(args);
 
         builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
-        builder.Services.AddImageryConnection(settings);
+        builder.Services.AddImageryConnection(settings).AddWork();
         builder.Services.AddMcpServer(ServerRegistration.Describe).ExplainFailures().WithStdioServerTransport().WithServerTools();
 
         return builder.Build().RunAsync();
@@ -31,19 +30,13 @@ public static class ServerHost
 
     extension(IServiceCollection services)
     {
-        /// <summary>The Imagery server the tools ask and the memory of what it made, when <paramref name="settings"/> name one.</summary>
+        /// <summary>The Imagery server the tools ask, when <paramref name="settings"/> name one.</summary>
         private IServiceCollection AddImageryConnection(ImagerySettings settings)
         {
             services.AddSingleton(settings);
 
             if (!settings.HasServer)
                 return services;
-
-            services.AddSingleton(provider => new VectorMemory(
-                Path.Combine(ServerFolders.DataDirectory(ImagerySettings.Name), "vectors"),
-                TimeProvider.System,
-                provider.GetRequiredService<ILogger<VectorMemory>>()));
-            services.AddSingleton<PictureVectors>();
 
             return services.AddImagery(options =>
             {

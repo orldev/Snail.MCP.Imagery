@@ -2,8 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using Snail.MCP.Imagery.Pictures;
-using Snail.MCP.Imagery.Tools;
+using Snail.MCP.Imagery.Adapters.Files;
+using Snail.MCP.Imagery.Application.Embeddings;
 using Snail.Sdk.Mcp.Testing;
 using Snail.Toolkit.Imagery.Embeddings;
 
@@ -25,7 +25,7 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
         Assert.Contains($"Up to {PictureSet.MostPictures} pictures", Said(search, "pictures"), StringComparison.Ordinal);
         Assert.Contains($"Up to {PictureSet.MostPictures} pictures", Said(embed, "pictures"), StringComparison.Ordinal);
         Assert.Contains($"up to {EmbeddingLimits.MostTextLength} characters", Said(search, "words"), StringComparison.Ordinal);
-        Assert.Contains($"1 to {EmbeddingTools.MostFound}", Said(search, "most"), StringComparison.Ordinal);
+        Assert.Contains($"1 to {SearchOrder.MostFound}", Said(search, "most"), StringComparison.Ordinal);
         Assert.Contains($"up to {EmbeddingLimits.MostTexts} of up to {EmbeddingLimits.MostTextLength} characters", Said(embed, "texts"), StringComparison.Ordinal);
     }
 
@@ -101,7 +101,7 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
     [InlineData("a dress", "scene", 10)]
     [InlineData(null, "/tmp/there-is-none.png", 10)]
     [InlineData("a dress", null, 0)]
-    [InlineData("a dress", null, EmbeddingTools.MostFound + 1)]
+    [InlineData("a dress", null, SearchOrder.MostFound + 1)]
     public async Task Search_AskedForWhatCannotBe_IsRefusedForIt(string? words, string? like, int most)
     {
         await using McpClient client = await imagery.ConnectedAsync();

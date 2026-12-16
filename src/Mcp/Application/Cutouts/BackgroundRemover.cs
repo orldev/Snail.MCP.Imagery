@@ -1,0 +1,135 @@
+using Snail.MCP.Imagery.Application.Ports;
+using Snail.MCP.Imagery.Domain;
+using Snail.MCP.Imagery.Domain.Cutouts;
+using Snail.Sdk.Mcp.Hosting.Answers;
+using Snail.Sdk.Mcp.Hosting.Jobs;
+using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Cutouts;
+
+namespace Snail.MCP.Imagery.Application.Cutouts;
+
+/// <summary>Cuts things out of pictures of this machine on the Imagery server.</summary>
+/// <param name="files">The files of this machine.</param>
+/// <param name="imagery">The Imagery server; null when none is set.</param>
+public sealed class BackgroundRemover(ILocalFiles files, IImageryClient? imagery = null)
+{
+    /// <summary>The cutting of an order, or what is wrong with the order.</summary>
+    public Answer<Errand<BackgroundRemoval>> Of(CutoutOrder order)
+    {
+        if (imagery is null)
+            return Refusals.NoServer;
+
+        if ((files.ProblemOfPicture("picture", order.Picture) ?? files.ProblemOfPlace(order.File, PictureFile.Extension)) is { } problem)
+            return problem;
+
+        List<ReadOnlyMemory<byte>> previews = [];
+        Errand<BackgroundRemoval> errand = new((progress, token) => CutOutAsync(imagery, order, previews, progress, token)) { Previews = previews };
+
+        return Answer.Ok(errand);
+    }
+
+    private async Task<Answer<BackgroundRemoval>> CutOutAsync(
+        IImageryClient server,
+        CutoutOrder order,
+        List<ReadOnlyMemory<byte>> previews,
+        IProgress<JobProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        List<SavedCutout> saved = [];
+
+        try
+        {
+            Answer<ReadOnlyMemory<byte>> read = await files.ReadAsync(order.Picture, cancellationToken);
+
+            if (!read.TryGet(out ReadOnlyMemory<byte> picture))
+                return read.As<BackgroundRemoval>();
+
+            CutoutReport report = await server.Cutouts.CutOutAsync(picture, order.ToRequest(), new WorkProgress<CutoutReport>(progress, StageOf), cancellationToken);
+
+            if (report.Failure is { } failure)
+                return Refusals.Of(failure);
+
+            progress.Report(WorkStages.Saving);
+
+            foreach (Silhouette silhouette in report.Silhouettes)
+            {
+                if (await SaveAsync(server.Cutouts, report.Id, silhouette, order, saved, previews, cancellationToken) is { } unsaved)
+                    return Refusals.Beside(unsaved, FilesOf(saved));
+            }
+
+            await ServerCopies.DropAsync(token => server.Cutouts.TryRemoveAsync(report.Id, token), cancellationToken);
+
+            return saved.Count == 0 ? NothingFound(order) : Answer.Ok(Removed(report, order, saved));
+        }
+        catch (Exception failure) when (Refusals.IsOf(failure, cancellationToken))
+        {
+            return Refusals.Beside(Refusals.Of(failure), FilesOf(saved));
+        }
+    }
+
+    /// <summary>Brings one thing, its small copy and its mask here; null when they are saved, or why they are not.</summary>
+    private async Task<AnswerFailure?> SaveAsync(
+        ICutouts cutouts,
+        Guid cutout,
+        Silhouette silhouette,
+        CutoutOrder order,
+        List<SavedCutout> saved,
+        List<ReadOnlyMemory<byte>> previews,
+        CancellationToken cancellationToken)
+    {
+        byte[]? preview = await cutouts.ReadSilhouetteAsync(cutout, silhouette.Number, SilhouetteForm.Preview, cancellationToken);
+        byte[]? thing = await cutouts.ReadSilhouetteAsync(cutout, silhouette.Number, SilhouetteForm.Cutout, cancellationToken);
+        byte[]? grey = order.IsMasked ? await cutouts.ReadSilhouetteAsync(cutout, silhouette.Number, SilhouetteForm.Mask, cancellationToken) : null;
+
+        if (preview is null || thing is null || (order.IsMasked && grey is null))
+            return Refusals.Vanished($"silhouette {silhouette.Number} of the cutout {cutout}");
+
+        Answer<string> written = await files.SaveAsync(order.File, thing, cancellationToken);
+
+        if (!written.TryGet(out string? place))
+            return Unsaved(written);
+
+        int? box = order.Boxes.Count > 0 ? silhouette.Number : null;
+        saved.Add(new SavedCutout(place, null, box, silhouette.Coverage, silhouette.Sureness));
+        previews.Add(preview);
+
+        if (grey is null)
+            return null;
+
+        Answer<string> masked = await files.SaveAsync(PictureFile.MaskOf(place), grey, cancellationToken);
+
+        if (!masked.TryGet(out string? mask))
+            return Unsaved(masked);
+
+        saved[^1] = saved[^1] with { Mask = mask };
+
+        return null;
+    }
+
+    private static BackgroundRemoval Removed(CutoutReport report, CutoutOrder order, IReadOnlyList<SavedCutout> saved)
+    {
+        IEnumerable<int> asked = Enumerable.Range(1, order.Boxes.Count);
+        IReadOnlyList<int> empty = [.. asked.Except(report.Silhouettes.Select(silhouette => silhouette.Number))];
+        double seconds = ServerCopies.SecondsBetween(report.StartedAt, report.EndedAt);
+
+        return new BackgroundRemoval(saved, empty, report.Width, report.Height, report.Model, report.Engine, seconds);
+    }
+
+    private static IEnumerable<string> FilesOf(IReadOnlyList<SavedCutout> saved) =>
+        saved.SelectMany(cutout => new[] { cutout.File, cutout.Mask }).OfType<string>();
+
+    private static AnswerFailure Unsaved(Answer<string> written) =>
+        Refusals.Unsaved($"What was cut out cannot be saved: {written.Error}", "Name a file in a folder this machine can write to.");
+
+    private static AnswerFailure NothingFound(CutoutOrder order) =>
+        order.Boxes.Count > 0
+            ? Refusals.Nothing("Nothing stands out in any of the boxes.", "Look at the picture and draw each box close around its thing: shares of the width and height from 0 to 1.")
+            : Refusals.Nothing("Nothing in the picture stands out as its subject.", "Say where the thing is with a box around it in boxes.");
+
+    private static JobProgress? StageOf(CutoutReport report) => report.State switch
+    {
+        CutoutState.Waiting => WorkStages.Waiting(report.Ahead),
+        CutoutState.Cutting => WorkStages.Doing("cutting"),
+        _ => null
+    };
+}

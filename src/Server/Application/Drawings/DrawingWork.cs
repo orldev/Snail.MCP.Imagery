@@ -17,7 +17,7 @@ internal sealed class DrawingWork(IDrawingEngine engine, IPictureFolders picture
 {
     /// <inheritdoc/>
     protected override TimeSpan LimitOf(DrawingTask task) =>
-        task.Photos.Count > 0 ? settings.Value.EditingTimeout * task.Seeds.Count : settings.Value.WorkTimeout;
+        (task.Photos.Count > 0 ? settings.Value.EditingTimeout : settings.Value.WorkTimeout) * task.Seeds.Count;
 
     /// <inheritdoc/>
     protected override async Task<WorkOutcome> DoAsync(Guid id, DrawingTask task, KnownModel model, CancellationToken cancellationToken)

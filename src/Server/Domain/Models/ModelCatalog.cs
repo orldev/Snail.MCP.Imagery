@@ -22,7 +22,7 @@ internal static class ModelCatalog
             Revision = "e7b7dc27f91deacad38e78976d1f2b499d76a294",
             Files = Diffusers,
             Bytes = 15_980_130_813,
-            Drawing = new DrawingHabits("mflux-generate-flux2", UsualSteps: 4, Bits: 8)
+            UsualSteps = 4
         },
         new()
         {
@@ -34,7 +34,7 @@ internal static class ModelCatalog
             Revision = "f332072aa78be7aecdf3ee76d5c247082da564a6",
             Files = Diffusers,
             Bytes = 32_848_304_893,
-            Drawing = new DrawingHabits("mflux-generate-z-image-turbo", UsualSteps: 9, Bits: 8)
+            UsualSteps = 9
         },
         new()
         {
@@ -50,7 +50,7 @@ internal static class ModelCatalog
                 "107d238d68b8387e32843d0b4a2e24ceb0d3ad86",
                 ["Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"]),
             Bytes = 58_554_182_709,
-            Drawing = new DrawingHabits("mflux-generate-qwen-edit", UsualSteps: 8, Bits: 8, Guidance: 1),
+            UsualSteps = 8,
             IsMemoryFilling = true
         },
         new()

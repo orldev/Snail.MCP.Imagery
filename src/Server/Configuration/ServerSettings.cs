@@ -41,12 +41,15 @@ internal sealed class ServerSettings
     /// <summary>The programs that run the same weights past the server: without them it would call a model unused that is not.</summary>
     public List<NeighbourSettings> Neighbours { get; set; } = [];
 
-    /// <summary>How long one drawing from words alone, one cutout or one enlargement may take before its program is stopped.</summary>
+    /// <summary>How long each picture of a drawing from words alone, one cutout or one enlargement may take before its program is stopped.</summary>
     public TimeSpan WorkTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>The same for each picture of a drawing from photos.</summary>
-    /// <remarks>Counted by the picture: one takes minutes, so eight seeds would never fit into a limit that stops one that hangs.</remarks>
+    /// <remarks>Both are counted by the picture: one of the largest takes minutes, so eight seeds would never fit into a limit that stops one that hangs.</remarks>
     public TimeSpan EditingTimeout { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>How long a download of a model may go on without a new byte before it is stopped.</summary>
+    public TimeSpan StallTimeout { get; set; } = TimeSpan.FromMinutes(10);
 
     /// <summary>How long finished work and its files are kept.</summary>
     public TimeSpan KeptFor { get; set; } = TimeSpan.FromDays(1);

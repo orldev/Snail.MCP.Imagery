@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Domain.Line;
@@ -8,7 +7,6 @@ namespace Snail.Imagery.Server.Domain.Line;
 internal abstract record WorkTask
 {
     /// <summary>Whether somebody waits for it.</summary>
-    [JsonIgnore]
     public abstract Urgency Urgency { get; }
 
     /// <summary>Whether <paramref name="other"/> comes of the same request, whatever the server chose for either.</summary>

@@ -1,5 +1,10 @@
 using System.Text.Json.Serialization;
-using Snail.MCP.Imagery.Embeddings;
+using Snail.MCP.Imagery.Domain;
+using Snail.MCP.Imagery.Domain.Cutouts;
+using Snail.MCP.Imagery.Domain.Drawings;
+using Snail.MCP.Imagery.Domain.Embeddings;
+using Snail.MCP.Imagery.Domain.Enlargements;
+using Snail.MCP.Imagery.Domain.Models;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Models;
@@ -13,7 +18,6 @@ namespace Snail.MCP.Imagery.Tools;
 [JsonSerializable(typeof(EnlargedPicture))]
 [JsonSerializable(typeof(FoundPictures))]
 [JsonSerializable(typeof(SavedVectors))]
-[JsonSerializable(typeof(VectorFile))]
 [JsonSerializable(typeof(StoppedJob))]
 [JsonSerializable(typeof(ModelList))]
 [JsonSerializable(typeof(ImageryModel))]

@@ -85,6 +85,22 @@ public sealed class InstallationTests : IDisposable
         Assert.Contains("bytes are missing", model.Installation!.Failure!.Error, StringComparison.Ordinal);
     }
 
+    /// <summary>A connection that goes silent held back every model asked for after it.</summary>
+    [Fact]
+    public async Task InstallModel_WhenNoByteComes_GivesUpAndLetsTheNextOneIn()
+    {
+        HeldWeights weights = new(_folder, isHolding: true);
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:StallTimeout", "00:01:00")) { Weights = weights, Time = new HurriedTime() };
+        ImageryClient client = server.Client();
+
+        ImageryModel silent = await client.Models.InstallAsync(Wanted);
+        weights.LetGo();
+        ImageryModel next = await client.Models.InstallAsync(ServerFolder.SeedVr.Name);
+
+        Assert.Equal(RefusalTypes.Timeout, silent.Installation!.Failure!.Type);
+        Assert.True(next.IsInstalled);
+    }
+
     [Fact]
     public async Task StartInstallingModel_AcrossARestart_GoesOn()
     {

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Snail.Imagery.Server.Adapters.Sqlite;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Toolkit.Imagery;
 
@@ -40,6 +41,9 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
     /// <summary>The clock of the server; the one of the system when null.</summary>
     public TimeProvider? Time { get; init; }
 
+    /// <summary>What keeps the line and the book of models, made over the real store; the real one alone when null.</summary>
+    public Func<LineStore, SickStore>? Store { get; init; }
+
     public T Part<T>() where T : notnull => Services.GetRequiredService<T>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -74,6 +78,14 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
 
         if (Weights is not null)
             builder.ConfigureServices(services => services.AddSingleton(Weights));
+
+        if (Store is not null)
+        {
+            builder.ConfigureServices(services => services
+                .AddSingleton(provider => Store(provider.GetRequiredService<LineStore>()))
+                .AddSingleton<ILineStore>(provider => provider.GetRequiredService<SickStore>())
+                .AddSingleton<IModelBook>(provider => provider.GetRequiredService<SickStore>()));
+        }
     }
 
     private static string HashOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));

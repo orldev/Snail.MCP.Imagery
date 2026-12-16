@@ -164,7 +164,7 @@ public sealed class MfluxEngineTests : IDisposable
 
     private MfluxEngine Engine(string script)
     {
-        _folder.WriteProgram(ServerFolder.Flux.Drawing!.Program, script);
+        _folder.WriteProgram(MfluxHabits.Of(ServerFolder.Flux.Name)!.Program, script);
 
         return Engine();
     }

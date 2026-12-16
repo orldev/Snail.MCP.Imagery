@@ -1,5 +1,4 @@
 using Snail.Imagery.Server.Domain.Line;
-using Snail.Imagery.Server.Domain.Models;
 using Snail.Imagery.Server.Domain.Pictures;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
@@ -20,38 +19,12 @@ internal sealed record DrawingTask(DrawingRequest Request, int Steps, IReadOnlyL
     public override Urgency Urgency => Request.Urgency;
 
     /// <summary>The drawing <paramref name="request"/> asks for, what it leaves open chosen.</summary>
-    public static DrawingTask Of(DrawingRequest request, IReadOnlyList<SourcePicture> photos, DrawingHabits habits)
+    public static DrawingTask Of(DrawingRequest request, IReadOnlyList<SourcePicture> photos, int usualSteps)
     {
-        int steps = request.Steps ?? habits.UsualSteps;
+        int steps = request.Steps ?? usualSteps;
         IReadOnlyList<int> seeds = request.Seeds.Count > 0 ? request.Seeds : [Random.Shared.Next()];
 
         return new DrawingTask(request, steps, seeds) { Photos = photos };
-    }
-
-    /// <summary>The drawing as its client is told about it.</summary>
-    public static DrawingReport ReportOf(PlacedWork placed)
-    {
-        Work work = placed.Work;
-        DrawingTask task = (DrawingTask)work.Task;
-        DrawingReport report = new()
-        {
-            Id = work.Id,
-            State = (DrawingState)work.State,
-            Ahead = placed.Ahead,
-            Model = work.Model,
-            Revision = work.Outcome?.Revision,
-            Engine = work.Outcome?.Engine,
-            Steps = task.Steps,
-            Urgency = task.Urgency,
-            AskedAt = work.AskedAt,
-            StartedAt = work.StartedAt,
-            EndedAt = work.EndedAt,
-            KeptUntil = work.KeptUntil,
-            Failure = work.Outcome?.Failure,
-            Pictures = work.Outcome?.Pictures ?? []
-        };
-
-        return report;
     }
 
     /// <inheritdoc/>

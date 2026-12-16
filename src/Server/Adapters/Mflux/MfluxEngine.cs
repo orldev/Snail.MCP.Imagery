@@ -35,7 +35,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
     /// <inheritdoc/>
     public async Task<DrawnFiles> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken)
     {
-        DrawingHabits habits = task.Model.Drawing ?? throw new InvalidOperationException($"The model '{task.Model.Name}' does not draw.");
+        MfluxHabits habits = MfluxHabits.Of(task.Model.Name) ?? throw new InvalidOperationException($"The model '{task.Model.Name}' does not draw.");
         string prompt = Path.Combine(folder, PromptFile);
         await File.WriteAllTextAsync(prompt, task.Prompt, cancellationToken);
 
@@ -93,7 +93,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
         return end.ExitCode == 0 ? null : new ImageryRefusal($"mflux ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine);
     }
 
-    private IReadOnlyList<string> ArgumentsOf(DrawingHabits habits, DrawingInstructions task) =>
+    private IReadOnlyList<string> ArgumentsOf(MfluxHabits habits, DrawingInstructions task) =>
     [
         "--model", task.Model.Name,
         "--quantize", Text(habits.Bits),
@@ -109,7 +109,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelShelf 
         "--seed", .. task.Seeds.Select(Text)
     ];
 
-    private static IReadOnlyList<string> GuidanceOf(DrawingHabits habits) => habits.Guidance is { } guidance ? ["--guidance", Text(guidance)] : [];
+    private static IReadOnlyList<string> GuidanceOf(MfluxHabits habits) => habits.Guidance is { } guidance ? ["--guidance", Text(guidance)] : [];
 
     private IReadOnlyList<string> AdapterOf(KnownModel model) => shelf.AdapterOf(model) is { } adapter ? ["--lora", adapter, "1.0"] : [];
 

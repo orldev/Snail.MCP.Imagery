@@ -13,9 +13,13 @@ namespace Snail.Imagery.Server.Adapters.HuggingFace;
 /// The cache keeps one copy of a file for all the models that have it and counts who refers to it: only the library that
 /// writes the cache knows how. Z-Image Turbo and FLUX.2 klein share a tokenizer this way.
 /// </remarks>
-internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShelf shelf) : IWeightSource
+internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShelf shelf, TimeProvider time) : IWeightSource
 {
     private const string Name = "hf";
+
+    /// <summary>How long one repository may take to be deleted.</summary>
+    /// <remarks>It takes seconds, whatever the size; a program that hangs would keep the model withdrawn for good.</remarks>
+    private static readonly TimeSpan RemovalTimeout = TimeSpan.FromMinutes(5);
 
     private readonly string _program = Path.Combine(ServerSettings.Resolved(settings.Value.ProgramsFolder), Name);
 
@@ -38,13 +42,28 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelShe
     {
         foreach (WeightPart part in model.Parts.Where(shelf.HasFilesOf))
         {
-            if (await RunAsync(["cache", "rm", $"model/{part.Repository}", "--yes", "--json"], cancellationToken) is { } failure)
+            if (await RemoveAsync(part, cancellationToken) is { } failure)
                 return failure;
         }
 
         shelf.DeleteBegun(model);
 
         return shelf.HasFilesOf(model) ? Failed($"hf said it removed '{model.Name}', and its files are still in the cache.") : null;
+    }
+
+    private async Task<ImageryRefusal?> RemoveAsync(WeightPart part, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource limit = new(RemovalTimeout, time);
+        using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+
+        try
+        {
+            return await RunAsync(["cache", "rm", $"model/{part.Repository}", "--yes", "--json"], stop.Token);
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            return new ImageryRefusal($"hf did not delete '{part.Repository}' within {RemovalTimeout}.", "Ask for the removal again.", RefusalTypes.Timeout);
+        }
     }
 
     private async Task<ImageryRefusal?> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)

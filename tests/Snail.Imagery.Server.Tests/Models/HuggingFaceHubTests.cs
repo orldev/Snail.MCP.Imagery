@@ -77,6 +77,15 @@ public sealed class HuggingFaceHubTests : IDisposable
         Assert.True(File.Exists(_folder.WeightsOf(ServerFolder.Flux)));
     }
 
+    /// <summary>A removal that hangs kept the model withdrawn until the server was started again.</summary>
+    [Fact]
+    public async Task Remove_WhenHfHangs_GivesUp()
+    {
+        ImageryRefusal? failure = await Hub("sleep 600", new HurriedTime()).RemoveAsync(ServerFolder.Flux, CancellationToken.None);
+
+        Assert.Equal(RefusalTypes.Timeout, failure!.Type);
+    }
+
     /// <summary>What a download stopped in its first seconds leaves, which hf does not see.</summary>
     [Fact]
     public async Task Remove_OfAModelBarelyBegun_ClearsItsFolder()
@@ -90,17 +99,17 @@ public sealed class HuggingFaceHubTests : IDisposable
         Assert.False(Directory.Exists(folder));
     }
 
-    private HuggingFaceHub Hub(string script)
+    private HuggingFaceHub Hub(string script, TimeProvider? time = null)
     {
         _folder.WriteProgram("hf", script);
 
-        return Hub();
+        return Hub(time);
     }
 
-    private HuggingFaceHub Hub()
+    private HuggingFaceHub Hub(TimeProvider? time = null)
     {
         IOptions<ServerSettings> settings = Options.Create(new ServerSettings { ProgramsFolder = _folder.Programs, ModelsFolder = _folder.Models });
 
-        return new HuggingFaceHub(settings, new ModelShelf(settings));
+        return new HuggingFaceHub(settings, new ModelShelf(settings), time ?? TimeProvider.System);
     }
 }

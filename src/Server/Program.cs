@@ -35,6 +35,3 @@ catch (OptionsValidationException refused)
 
     return 1;
 }
-
-/// <summary>The server's entry point, public so its tests can host it.</summary>
-public partial class Program;

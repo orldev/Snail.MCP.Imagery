@@ -135,7 +135,10 @@ internal sealed class LineDesk(
     }
 
     /// <summary>Writes down how the running work ended, or drops its files when its client removed it meanwhile.</summary>
-    /// <remarks>Removed work is written nowhere, and its sources are not touched: its id may already name new work that waits.</remarks>
+    /// <remarks>
+    /// Removed work is written nowhere, and its sources are not touched: its id may already name new work that waits. The end is
+    /// written before anything is deleted: a file the disk does not let go of would have the work done again.
+    /// </remarks>
     public void Finish(RunningWork running, WorkOutcome outcome)
     {
         Work work = running.Work;
@@ -148,14 +151,14 @@ internal sealed class LineDesk(
             if (outcome.Failure is null)
                 book.RecordUse(new ModelUse(work.Model, work.Client, now));
 
-            if (running.IsRemoved || outcome.Failure is not null)
-                pictures.Remove(work.Id);
-
             if (!running.IsRemoved)
             {
-                pictures.RemoveSources(work.Id);
                 store.Finish(work.Id, outcome, now, now + settings.Value.KeptFor);
+                pictures.RemoveSources(work.Id);
             }
+
+            if (running.IsRemoved || outcome.Failure is not null)
+                pictures.Remove(work.Id);
         }
 
         changes.Announce();
@@ -175,22 +178,30 @@ internal sealed class LineDesk(
         }
     }
 
-    /// <summary>Settles what a server that died left in the middle: back into the line, or given up after <see cref="MostInterruptions"/>.</summary>
+    /// <summary>Settles what was left in the middle: back into the line, or given up after <see cref="MostInterruptions"/>.</summary>
+    /// <remarks>Called only while nothing runs: at the start, and after a failure of the line itself.</remarks>
     public void Recover()
     {
         DateTimeOffset now = time.GetUtcNow();
         ImageryRefusal reason = new(
-            $"The server stopped {MostInterruptions} times in the middle of this.",
+            $"The server was interrupted {MostInterruptions} times in the middle of this.",
             "The work may be what stops it: ask for a smaller picture, or look into the server's log.",
             RefusalTypes.Interrupted);
 
-        foreach ((Guid id, int interruptions) in store.CountInterrupted())
+        lock (_gate)
         {
-            if (interruptions < MostInterruptions)
-                store.PutBack(id);
-            else
-                store.Finish(id, WorkOutcome.Failed(reason), now, now + settings.Value.KeptFor);
+            _running = null;
+
+            foreach ((Guid id, int interruptions) in store.CountInterrupted())
+            {
+                if (interruptions < MostInterruptions)
+                    store.PutBack(id);
+                else
+                    store.Finish(id, WorkOutcome.Failed(reason), now, now + settings.Value.KeptFor);
+            }
         }
+
+        changes.Announce();
     }
 
     /// <summary>Forgets the work whose keeping time is over, with its files, and the files of no work.</summary>

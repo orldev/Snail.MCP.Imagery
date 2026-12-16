@@ -17,7 +17,7 @@ internal sealed partial class Sweeper(LineDesk desk, TimeProvider time, ILogger<
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    /// <remarks>A file the disk does not let go of today is tried again at the next sweep.</remarks>
+    /// <remarks>Whatever stops a sweep, a file the disk does not let go of or the store itself, is tried again at the next one and never stops the server.</remarks>
     private void Sweep()
     {
         try
@@ -25,7 +25,7 @@ internal sealed partial class Sweeper(LineDesk desk, TimeProvider time, ILogger<
             if (desk.RemoveExpired() is > 0 and int count)
                 Swept(logger, count);
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        catch (Exception failure)
         {
             Stuck(logger, failure);
         }
@@ -34,6 +34,6 @@ internal sealed partial class Sweeper(LineDesk desk, TimeProvider time, ILogger<
     [LoggerMessage(Level = LogLevel.Information, Message = "Forgot {Count} pieces of work whose keeping time was over")]
     private static partial void Swept(ILogger logger, int count);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Some files could not be deleted")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The sweep broke off; the next one tries again")]
     private static partial void Stuck(ILogger logger, Exception failure);
 }

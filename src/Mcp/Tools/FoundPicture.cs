@@ -1,6 +1,0 @@
-namespace Snail.MCP.Imagery.Tools;
-
-/// <summary>A picture a search found.</summary>
-/// <param name="File">Its absolute path.</param>
-/// <param name="Likeness">The cosine between it and what was looked for: the larger, the more alike.</param>
-public sealed record FoundPicture(string File, double Likeness);

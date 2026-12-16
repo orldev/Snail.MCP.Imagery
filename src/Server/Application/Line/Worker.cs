@@ -8,15 +8,37 @@ using Snail.Toolkit.Imagery;
 namespace Snail.Imagery.Server.Application.Line;
 
 /// <summary>Does the work of the line one piece at a time: two models at once would share the memory of one Mac.</summary>
-internal sealed partial class Worker(LineDesk desk, Changes changes, IEnumerable<IKindOfWork> kinds, IModelShelf shelf, ILogger<Worker> logger) : BackgroundService
+internal sealed partial class Worker(LineDesk desk, Changes changes, IEnumerable<IKindOfWork> kinds, IModelShelf shelf, TimeProvider time, ILogger<Worker> logger) : BackgroundService
 {
+    /// <summary>How long the worker stands back after a failure of the line itself: a full disk fills the log otherwise.</summary>
+    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(2);
+
     private readonly IReadOnlyList<IKindOfWork> _kinds = [.. kinds];
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// An exception that leaves this method stops the whole server. A work nobody can read did: launchd brought the server
+    /// back every 30 seconds, and it fell three times before it gave that work up.
+    /// </remarks>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        desk.Recover();
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                desk.Recover();
+                await WorkAsync(stoppingToken);
+            }
+            catch (Exception failure) when (!stoppingToken.IsCancellationRequested)
+            {
+                Stumbled(logger, failure);
+                await Task.Delay(Pause, time, stoppingToken);
+            }
+        }
+    }
 
+    private async Task WorkAsync(CancellationToken stoppingToken)
+    {
         while (!stoppingToken.IsCancellationRequested)
         {
             Task changed = changes.Next;
@@ -80,6 +102,9 @@ internal sealed partial class Worker(LineDesk desk, Changes changes, IEnumerable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Task} {Id} of {Client} with {Model} ended as {Outcome} in {Seconds:F1} s")]
     private static partial void Ended(ILogger logger, string task, Guid id, string client, string model, string outcome, double seconds);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The line broke off and goes on")]
+    private static partial void Stumbled(ILogger logger, Exception failure);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The work {Id} broke off")]
     private static partial void Broke(ILogger logger, Exception failure, Guid id);
