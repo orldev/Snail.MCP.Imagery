@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using Snail.Imagery.Server.Domain.Cutouts;
 using Snail.Imagery.Server.Domain.Drawings;
+using Snail.Imagery.Server.Domain.Embeddings;
 using Snail.Imagery.Server.Domain.Enlargements;
 using Snail.Imagery.Server.Domain.Line;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
 using Snail.Toolkit.Imagery.Drawings;
+using Snail.Toolkit.Imagery.Embeddings;
 using Snail.Toolkit.Imagery.Enlargements;
 using Snail.Toolkit.Imagery.Models;
 
@@ -34,4 +36,10 @@ namespace Snail.Imagery.Server.Adapters;
 [JsonSerializable(typeof(WorkOutcome))]
 [JsonSerializable(typeof(CutoutInstructions))]
 [JsonSerializable(typeof(IReadOnlyList<Silhouette>))]
+[JsonSerializable(typeof(EmbeddingRequest))]
+[JsonSerializable(typeof(TextEmbeddingRequest))]
+[JsonSerializable(typeof(EmbeddingReport))]
+[JsonSerializable(typeof(EmbeddingInstructions))]
+[JsonSerializable(typeof(TextInstructions))]
+[JsonSerializable(typeof(IReadOnlyList<Embedding>))]
 internal sealed partial class ServerJson : JsonSerializerContext;

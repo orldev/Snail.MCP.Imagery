@@ -30,14 +30,14 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
         [Description(ToolDescriptions.Boxes)] IReadOnlyList<PictureBox>? boxes = null,
         [Description(ToolDescriptions.WithMask)] bool withMask = false,
         [Description(ToolDescriptions.CutoutModel)] string? model = null,
-        [Description(ToolDescriptions.Urgency)] Urgency urgency = Urgency.High,
+        [Description(ToolDescriptions.Urgency)] Urgency urgency = Urgency.Normal,
         [Description(ToolDescriptions.Wait)] int wait = 60,
         CancellationToken cancellationToken = default)
     {
         if (imagery is null)
             return ToolAnswer.Failed(ImageryFailures.NotConfigured.As<BackgroundRemoval>());
 
-        if ((ProblemOfPicture(picture) ?? ToolArguments.ProblemOfFile(file) ?? ToolArguments.ProblemOfWait(wait) ?? ToolArguments.ProblemOfFolder(file)) is { } problem)
+        if ((ToolArguments.ProblemOfPicture("picture", picture) ?? ToolArguments.ProblemOfFile(file) ?? ToolArguments.ProblemOfWait(wait) ?? ToolArguments.ProblemOfFolder(file)) is { } problem)
             return ToolAnswer.Failed(problem.As<BackgroundRemoval>());
 
         CutoutRequest request = new()
@@ -49,12 +49,8 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
         CutoutPlace place = new(picture, file, withMask);
         List<byte[]> previews = [];
         Job job = jobs.Start(CutoutKind, (progress, token) => CutOutAsync(imagery, request, place, previews, progress, token), ImageryToolJson.Default.BackgroundRemoval);
-        JobReport report = await job.ForAsync(TimeSpan.FromSeconds(wait), cancellationToken);
-        CallToolResult answer = JobAnswer.Envelope(report);
 
-        return report.State == JobState.Succeeded
-            ? previews.Aggregate(answer, (shown, preview) => shown.WithImage(preview, "image/jpeg"))
-            : answer;
+        return await PictureAnswer.OfAsync(job, previews, wait, cancellationToken);
     }
 
     private static async Task<Answer<BackgroundRemoval>> CutOutAsync(
@@ -114,13 +110,13 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
     private static async Task<SavedCutout> SavedAsync(IImageryClient imagery, Guid cutout, Silhouette silhouette, CutoutPlace place, bool hasBoxes, CancellationToken cancellationToken)
     {
         byte[] bytes = await BytesAsync(imagery, cutout, silhouette.Number, SilhouetteForm.Cutout, cancellationToken);
-        string written = await PictureFile.WriteAsync(place.File, bytes, cancellationToken);
+        string written = await NewFile.WriteAsync(place.File, bytes, cancellationToken);
         string? mask = null;
 
         if (place.IsMasked)
         {
             byte[] grey = await BytesAsync(imagery, cutout, silhouette.Number, SilhouetteForm.Mask, cancellationToken);
-            mask = await PictureFile.WriteAsync(PictureFile.MaskOf(written), grey, cancellationToken);
+            mask = await NewFile.WriteAsync(PictureFile.MaskOf(written), grey, cancellationToken);
         }
 
         return new SavedCutout(written, mask, hasBoxes ? silhouette.Number : null, silhouette.Coverage, silhouette.Sureness);
@@ -129,18 +125,6 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
     private static async Task<byte[]> BytesAsync(IImageryClient imagery, Guid cutout, int number, SilhouetteForm form, CancellationToken cancellationToken) =>
         await imagery.Cutouts.ReadSilhouetteAsync(cutout, number, form, cancellationToken)
         ?? throw new IOException($"the server no longer has silhouette {number} of the cutout {cutout}");
-
-    private static AnswerFailure? ProblemOfPicture(string picture)
-    {
-        if (!Path.IsPathFullyQualified(picture) || !File.Exists(picture))
-            return ToolArguments.Failed($"picture is '{picture}'; it is the absolute path of a file on this machine.", "Send the path of a PNG, JPEG or WebP file that is there.");
-
-        long bytes = new FileInfo(picture).Length;
-
-        return bytes > ImageryLimits.MostPictureBytes
-            ? ToolArguments.Failed($"The picture takes {bytes} bytes; the most is {ImageryLimits.MostPictureBytes}.", "Save it smaller or as a JPEG and send that.")
-            : null;
-    }
 
     /// <summary>The files of one call.</summary>
     /// <param name="Picture">The picture to cut from.</param>
@@ -154,7 +138,7 @@ public sealed class CutoutTools(Jobs jobs, IImageryClient? imagery = null)
         public void Report(CutoutReport value)
         {
             if (value.State == CutoutState.Waiting)
-                progress.Report(new JobProgress(0, Stages, $"waiting, {value.Ahead} ahead"));
+                progress.Report(new JobProgress(0, Stages, LineWords.Of(value.Ahead)));
             else if (value.State == CutoutState.Cutting)
                 progress.Report(new JobProgress(1, Stages, "cutting"));
         }

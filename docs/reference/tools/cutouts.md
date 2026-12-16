@@ -18,7 +18,7 @@ whose resource job://imagery/cutout/&lt;id&gt; carries the result once it ends.
 | `boxes` | `array?` | — | `null` | Boxes drawn close around the things to cut out, up to 16, each {left, top, right, bottom} as shares of the picture's width and height from 0 to 1; the subject of the picture when not given. Use them for parts, such as the windows of a car, or when the subject found is the wrong one. |
 | `withMask` | `boolean` | — | `false` | Save a mask beside each file too, lemon-cut-mask.png: grey, white where the thing is; false when not given. |
 | `model` | `string?` | — | `null` | The name of a model imagery_models lists as installed, of the purpose subject without boxes or boxes with them; the server's usual one when not given. |
-| `urgency` | `low` \| `normal` \| `high` | — | `high` | Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given. |
+| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high. |
 | `wait` | `integer` | — | `60` | Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once. |
 
 <details><summary>JSON Schema</summary>
@@ -83,14 +83,14 @@ whose resource job://imagery/cutout/&lt;id&gt; carries the result once it ends.
       "default": null
     },
     "urgency": {
-      "description": "Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given.",
+      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
       "type": "string",
       "enum": [
         "low",
         "normal",
         "high"
       ],
-      "default": "high"
+      "default": "normal"
     },
     "wait": {
       "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",

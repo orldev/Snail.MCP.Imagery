@@ -50,7 +50,8 @@ internal static class ModelCatalog
                 "107d238d68b8387e32843d0b4a2e24ceb0d3ad86",
                 ["Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"]),
             Bytes = 58_554_182_709,
-            Drawing = new DrawingHabits("mflux-generate-qwen-edit", UsualSteps: 8, Bits: 8, Guidance: 1)
+            Drawing = new DrawingHabits("mflux-generate-qwen-edit", UsualSteps: 8, Bits: 8, Guidance: 1),
+            IsMemoryFilling = true
         },
         new()
         {
@@ -95,6 +96,18 @@ internal static class ModelCatalog
             Revision = "09ced71023636e9bc8cdf9cdecfb2625d1e691e8",
             Files = ["seedvr2_ema_3b_fp16.safetensors", "ema_vae_fp16.safetensors"],
             Bytes = 7_284_343_622
+        },
+        new()
+        {
+            Name = "siglip2-base-224",
+            Title = "SigLIP 2 base 224",
+            Purpose = ModelPurpose.Embedding,
+            License = "Apache-2.0",
+            Repository = "onnx-community/siglip2-base-patch16-224-ONNX",
+            Revision = "dedd1e35000301332db9d8d769b3c0f9d5af72ad",
+            Files = ["onnx/vision_model.onnx", "onnx/text_model_fp16.onnx", "tokenizer.model"],
+            Bytes = 940_910_985,
+            Dimensions = 768
         }
     ];
 

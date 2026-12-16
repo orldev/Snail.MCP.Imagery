@@ -3,6 +3,9 @@
     { "type": "DiagnosticsTools", "slug": "diagnostics", "title": "Diagnostics" },
     { "type": "PictureTools", "slug": "pictures", "title": "Pictures" },
     { "type": "CutoutTools", "slug": "cutouts", "title": "Cutouts" },
+    { "type": "EnlargementTools", "slug": "enlargements", "title": "Enlargements" },
+    { "type": "EmbeddingTools", "slug": "search", "title": "Search and vectors" },
+    { "type": "JobTools", "slug": "jobs", "title": "Jobs" },
     { "type": "ModelTools", "slug": "models", "title": "Models" }
   ]
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.ML.OnnxRuntime;
 using SkiaSharp;
 using Snail.Imagery.Server.Adapters.Pictures;
+using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Cutouts;
 using Snail.Imagery.Server.Domain.Pictures;
 using Snail.Toolkit.Imagery.Cutouts;
@@ -30,7 +31,7 @@ internal static class CuttingProgram
             using SKBitmap? picture = UprightPicture.Read(task.Source);
 
             if (picture is null)
-                return Failed("The picture is damaged: it cannot be decoded to its end.");
+                return Failed(Refusals.Damaged.Error);
 
             IReadOnlyList<Silhouette> silhouettes = [.. Found(task, picture).Select(found => Written(found, picture, folder))];
             File.WriteAllBytes(SilhouettesIn(folder), JsonSerializer.SerializeToUtf8Bytes(silhouettes, ServerJson.Default.IReadOnlyListSilhouette));

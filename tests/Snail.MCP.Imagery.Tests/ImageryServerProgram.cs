@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using ModelContextProtocol.Client;
 using SkiaSharp;
 using Snail.Imagery.Testing;
 using Snail.Sdk.Mcp.Testing;
@@ -21,21 +22,34 @@ public sealed class ImageryServerProgram : IAsyncLifetime
 
     private const string Assembly = "snail-imagery-server";
 
+    /// <summary>The server under test, and the variable that names a published one to test instead of the build beside the tests.</summary>
+    private const string AskedAssembly = "Snail.MCP.Imagery";
+
+    private const string AskedVariable = "SNAIL_IMAGERY_SERVER";
+
     /// <summary>A picture of one pixel: the script writes it for every seed, whatever it was told to draw.</summary>
     private const string Pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-    /// <summary>mflux: it names its files the way mflux does, and a prompt of "fail" or "slow" makes it fail or take its time.</summary>
+    /// <summary>mflux: it names its files the way mflux does, and a prompt of "fail", "slow" or "endless" makes it fail, take its time or never end.</summary>
     private const string Drawing =
         $$"""
         #!/bin/sh
         case "$(cat prompt.txt)" in
           fail) echo "out of memory" >&2; exit 3 ;;
           slow) sleep 3 ;;
+          endless) sleep 600 ;;
         esac
         while [ "$1" != "--seed" ]; do shift; done
         shift
         if [ $# -eq 1 ]; then echo {{Pixel}} | base64 -d > drawn.png; exit 0; fi
         for seed in "$@"; do echo {{Pixel}} | base64 -d > "drawn_seed_$seed.png"; done
+        """;
+
+    /// <summary>mflux again, which writes the larger picture where it always is.</summary>
+    private const string Enlarging =
+        $$"""
+        #!/bin/sh
+        echo {{Pixel}} | base64 -d > larger.png
         """;
 
     /// <summary>hf: "download repository --revision revision …" brings the weights of Z-Image Turbo, "cache rm model/repository …" takes a model away.</summary>
@@ -63,8 +77,13 @@ public sealed class ImageryServerProgram : IAsyncLifetime
     public async Task InitializeAsync()
     {
         InstallModel("models--black-forest-labs--FLUX.2-klein-4B", "e7b7dc27f91deacad38e78976d1f2b499d76a294", 15_980_130_813);
+        InstallEditing();
+        InstallEnlarging();
+        InstallEmbedding();
         InstallNetworks();
         WriteProgram("mflux-generate-flux2", Drawing);
+        WriteProgram("mflux-generate-qwen-edit", Drawing);
+        WriteProgram("mflux-upscale-seedvr2", Enlarging);
         WriteProgram("hf", Downloading);
         _process = Process.Start(StartOfServer())!;
         using HttpClient http = new();
@@ -81,6 +100,13 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         _process.Dispose();
         Directory.Delete(_root, recursive: true);
     }
+
+    /// <summary>The tools as a program of their own, told of this server and a key of it.</summary>
+    public Task<McpClient> ConnectedAsync(string key = Key) =>
+        ServerProgram.StartAsync(AskedAssembly, AskedVariable, new Dictionary<string, string?> { ["SNAIL_MCP_IMAGERY_ADDRESS"] = Address, ["SNAIL_MCP_IMAGERY_API_KEY"] = key });
+
+    /// <summary>The tools as a program of their own, told of no server.</summary>
+    public static Task<McpClient> UnconnectedAsync() => ServerProgram.StartAsync(AskedAssembly, AskedVariable);
 
     private ProcessStartInfo StartOfServer()
     {
@@ -134,7 +160,46 @@ public sealed class ImageryServerProgram : IAsyncLifetime
 
     /// <summary>A picture with two dark things in it: one on the left half and one on the right.</summary>
     public string WriteScene(string name) =>
-        Scene.Write(Path.Combine(_root, name), 1000, 500, new SKRectI(100, 100, 300, 300), new SKRectI(600, 200, 900, 400));
+        Scene.Write(PlaceOf(name), 1000, 500, new SKRectI(100, 100, 300, 300), new SKRectI(600, 200, 900, 400));
+
+    /// <summary>A picture dark all over, as far from a scene as the network that embeds can tell.</summary>
+    public string WriteNight(string name) => Scene.Write(PlaceOf(name), 400, 400, new SKRectI(0, 0, 400, 400));
+
+    /// <summary>A file with words in it, whatever its name says.</summary>
+    public string WriteText(string name)
+    {
+        string file = PlaceOf(name);
+        File.WriteAllText(file, "not a picture");
+
+        return file;
+    }
+
+    /// <summary>The model that edits: its weights and the adapter beside them.</summary>
+    private void InstallEditing()
+    {
+        string adapter = SnapshotOf("models--lightx2v--Qwen-Image-Edit-2511-Lightning", "107d238d68b8387e32843d0b4a2e24ceb0d3ad86");
+        Directory.CreateDirectory(adapter);
+        File.WriteAllText(Path.Combine(adapter, "Qwen-Image-Edit-2511-Lightning-8steps-V1.0-bf16.safetensors"), "adapter");
+        InstallModel("models--Qwen--Qwen-Image-Edit-2511", "6f3ccc0b56e431dc6a0c2b2039706d7d26f22cb9", 58_554_182_709);
+    }
+
+    private void InstallEnlarging()
+    {
+        string snapshot = SnapshotOf("models--numz--SeedVR2_comfyUI", "09ced71023636e9bc8cdf9cdecfb2625d1e691e8");
+        Directory.CreateDirectory(snapshot);
+        using FileStream weights = File.Create(Path.Combine(snapshot, "seedvr2_ema_3b_fp16.safetensors"));
+        weights.SetLength(7_284_343_622);
+        File.WriteAllText(Path.Combine(snapshot, "ema_vae_fp16.safetensors"), "vae");
+    }
+
+    private void InstallEmbedding()
+    {
+        string snapshot = SnapshotOf("models--onnx-community--siglip2-base-patch16-224-ONNX", "dedd1e35000301332db9d8d769b3c0f9d5af72ad");
+
+        StandInNetwork.Write("embedding", Path.Combine(snapshot, "onnx", "vision_model.onnx"), 940_910_985);
+        StandInNetwork.Copy("reading.onnx", Path.Combine(snapshot, "onnx", "text_model_fp16.onnx"));
+        StandInNetwork.Copy("pieces.model", Path.Combine(snapshot, "tokenizer.model"));
+    }
 
     /// <summary>The models a cutout takes when it names none: one for the subject, one for boxes.</summary>
     private void InstallNetworks()
@@ -145,6 +210,14 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         StandInNetwork.Write("subject", Path.Combine(subject, "onnx", "model.onnx"), 972_666_916);
         StandInNetwork.Write("looking", Path.Combine(boxes, "inpaint", "sam_vit_b_01ec64.encoder.onnx"), 375_717_880);
         StandInNetwork.Write("outlining", Path.Combine(boxes, "inpaint", "sam_vit_b_01ec64.decoder.onnx"), 375_717_880);
+    }
+
+    private string PlaceOf(string name)
+    {
+        string file = Path.Combine(_root, "sent", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+
+        return file;
     }
 
     private string SnapshotOf(string repository, string revision) => Path.Combine(_root, "hub", repository, "snapshots", revision);

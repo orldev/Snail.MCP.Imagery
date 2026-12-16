@@ -32,6 +32,9 @@ internal sealed class ServerSettings
     /// <summary>The model that makes pictures larger when a request names none.</summary>
     public string DefaultEnlargingModel { get; set; } = "seedvr2-3b";
 
+    /// <summary>The model that turns pictures into vectors when a request names none.</summary>
+    public string DefaultEmbeddingModel { get; set; } = "siglip2-base-224";
+
     /// <summary>What an installation leaves free on the disk of the weights.</summary>
     public long SpareBytes { get; set; } = 20_000_000_000;
 
@@ -61,6 +64,7 @@ internal sealed class ServerSettings
         ModelPurpose.Boxes => DefaultBoxesModel,
         ModelPurpose.Editing => DefaultEditingModel,
         ModelPurpose.Enlarging => DefaultEnlargingModel,
+        ModelPurpose.Embedding => DefaultEmbeddingModel,
         _ => DefaultModel
     };
 

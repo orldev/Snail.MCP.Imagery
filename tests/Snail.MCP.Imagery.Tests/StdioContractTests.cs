@@ -12,28 +12,32 @@ using Snail.Toolkit.Imagery.Drawings;
 namespace Snail.MCP.Imagery.Tests;
 
 /// <summary>The server as a program, started the way a client starts it: the build beside the tests, or the one SNAIL_IMAGERY_SERVER names.</summary>
-public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFixture<ImageryServerProgram>
+[Collection(ImageryCollection.Name)]
+public sealed class StdioContractTests(ImageryServerProgram imagery)
 {
     private const string Assembly = "Snail.MCP.Imagery";
-
-    private const string Variable = "SNAIL_IMAGERY_SERVER";
 
     [Fact]
     public async Task Tools_AsListed_KeepTheGuardRules()
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         IList<McpClientTool> listed = await client.ListToolsAsync();
 
         Assert.Empty(ToolGuards.Problems(listed.Select(tool => tool.ProtocolTool)));
-        Assert.Equal(["imagery_diagnose", "imagery_generate", "imagery_model_install", "imagery_model_remove", "imagery_models", "imagery_remove_background"], listed.Select(tool => tool.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            [
+                "imagery_cancel", "imagery_diagnose", "imagery_edit", "imagery_embed", "imagery_enlarge", "imagery_generate",
+                "imagery_model_install", "imagery_model_remove", "imagery_models", "imagery_remove_background", "imagery_search"
+            ],
+            listed.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
 
     /// <summary>A client knows the server by the command a person types to start it.</summary>
     [Fact]
     public async Task Initialize_AsAProgram_NamesTheServerByItsCommand()
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         Assert.Equal("s3l-mcp-imagery", client.ServerInfo?.Name);
     }
@@ -42,7 +46,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
     [Fact]
     public async Task Generate_AsListed_NamesTheLimitsOfTheLibrary()
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         IList<McpClientTool> listed = await client.ListToolsAsync();
         JsonElement parameters = listed.Single(tool => tool.Name == "imagery_generate").ProtocolTool.InputSchema.GetProperty("properties");
@@ -59,7 +63,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
     [Fact]
     public async Task RemoveBackground_AsListed_NamesTheLimitsOfTheLibrary()
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         IList<McpClientTool> listed = await client.ListToolsAsync();
         JsonElement parameters = listed.Single(tool => tool.Name == "imagery_remove_background").ProtocolTool.InputSchema.GetProperty("properties");
@@ -71,7 +75,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
     [Fact]
     public async Task Diagnose_WithNoServerSet_SaysWhatToSet()
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
         CallToolResult answer = await client.CallToolAsync("imagery_diagnose", new Dictionary<string, object?>());
 
@@ -83,14 +87,18 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
     [Theory]
     [InlineData("imagery_models")]
     [InlineData("imagery_generate")]
+    [InlineData("imagery_edit")]
     [InlineData("imagery_remove_background")]
+    [InlineData("imagery_enlarge")]
+    [InlineData("imagery_search")]
+    [InlineData("imagery_embed")]
     [InlineData("imagery_model_install")]
     [InlineData("imagery_model_remove")]
     public async Task Tool_WithNoServerSet_IsRefusedAsNotConfigured(string tool)
     {
-        await using McpClient client = await ServerProgram.StartAsync(Assembly, Variable);
+        await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
-        CallToolResult refused = await client.CallToolAsync(tool, Asking("a lemon", "/tmp/never.png", ("name", "z-image-turbo"), ("picture", "/tmp/none.png")));
+        CallToolResult refused = await client.CallToolAsync(tool, Asking("a lemon", "/tmp/never.png", ("name", "z-image-turbo"), ("picture", "/tmp/none.png"), ("photos", Array.Empty<string>()), ("pictures", Array.Empty<string>())));
 
         Assert.Equal("notConfigured", refused.Type());
     }
@@ -347,6 +355,5 @@ public sealed class StdioContractTests(ImageryServerProgram imagery) : IClassFix
         return arguments;
     }
 
-    private Task<McpClient> ConnectedAsync(string key = ImageryServerProgram.Key) =>
-        ServerProgram.StartAsync(Assembly, Variable, new Dictionary<string, string?> { ["SNAIL_MCP_IMAGERY_ADDRESS"] = imagery.Address, ["SNAIL_MCP_IMAGERY_API_KEY"] = key });
+    private Task<McpClient> ConnectedAsync(string key = ImageryServerProgram.Key) => imagery.ConnectedAsync(key);
 }

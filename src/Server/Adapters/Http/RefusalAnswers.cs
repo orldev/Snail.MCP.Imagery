@@ -19,6 +19,7 @@ internal static class RefusalAnswers
         RefusalTypes.NotFound => StatusCodes.Status404NotFound,
         RefusalTypes.Conflict or RefusalTypes.InUse or RefusalTypes.NotInstalled => StatusCodes.Status409Conflict,
         RefusalTypes.TooMany => StatusCodes.Status429TooManyRequests,
+        RefusalTypes.Busy => StatusCodes.Status503ServiceUnavailable,
         RefusalTypes.NoSpace => StatusCodes.Status507InsufficientStorage,
         _ => StatusCodes.Status500InternalServerError
     };

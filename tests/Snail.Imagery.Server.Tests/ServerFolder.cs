@@ -37,6 +37,9 @@ internal sealed class ServerFolder : IDisposable
     /// <summary>The model that makes pictures larger.</summary>
     public static KnownModel SeedVr { get; } = ModelCatalog.Find("seedvr2-3b")!;
 
+    /// <summary>The model that turns pictures and words into vectors.</summary>
+    public static KnownModel SigLip { get; } = ModelCatalog.Find("siglip2-base-224")!;
+
     public string Root { get; } = Directory.CreateTempSubdirectory("imagery-").FullName;
 
     public string Data => Path.Combine(Root, "data");
@@ -80,13 +83,26 @@ internal sealed class ServerFolder : IDisposable
         adapter.SetLength(bytes);
     }
 
-    /// <summary>Puts the tiny networks of tests/Networks in the place of a model that cuts: they find what is dark.</summary>
+    /// <summary>Puts the tiny networks of tests/Networks in the place of a model that runs in ONNX Runtime.</summary>
     public void InstallNetworks(KnownModel model)
     {
-        string[] networks = model.Purpose == ModelPurpose.Subject ? ["subject"] : ["looking", "outlining"];
+        string[] networks = model.Purpose switch
+        {
+            ModelPurpose.Subject => ["subject"],
+            ModelPurpose.Embedding => ["embedding"],
+            _ => ["looking", "outlining"]
+        };
+
+        string snapshot = Path.Combine(FolderOf(model), "snapshots", model.Revision);
 
         foreach ((string file, string network) in model.Files.Zip(networks))
-            StandInNetwork.Write(network, Path.Combine(FolderOf(model), "snapshots", model.Revision, file), model.Bytes);
+            StandInNetwork.Write(network, Path.Combine(snapshot, file), model.Bytes);
+
+        if (model.Purpose != ModelPurpose.Embedding)
+            return;
+
+        StandInNetwork.Copy("reading.onnx", Path.Combine(snapshot, model.Files[1]));
+        StandInNetwork.Copy("pieces.model", Path.Combine(snapshot, model.Files[2]));
     }
 
     /// <summary>Deletes a model the way hf does.</summary>

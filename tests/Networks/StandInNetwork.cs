@@ -1,6 +1,6 @@
 namespace Snail.Imagery.Testing;
 
-/// <summary>The tiny networks of this folder, which take and give what the real ones do and find what is dark.</summary>
+/// <summary>The tiny networks of this folder, which take and give what the real ones do.</summary>
 internal static class StandInNetwork
 {
     /// <summary>Copies the network <paramref name="name"/> to <paramref name="place"/> as a file the server takes for whole weights.</summary>
@@ -19,5 +19,12 @@ internal static class StandInNetwork
             file.WriteByte((byte)(left > 0x7F ? (left & 0x7F) | 0x80 : left));
 
         file.SetLength(file.Position + bytes);
+    }
+
+    /// <summary>Copies the file <paramref name="name"/> to <paramref name="place"/> as it is, beside a network that has the size already.</summary>
+    public static void Copy(string name, string place)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Networks", name), place);
     }
 }

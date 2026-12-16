@@ -3,9 +3,10 @@
 ## <code>imagery_<wbr>models</code>
 
 List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures
-from words, editing photos, cutting out the subject, cutting out things in boxes, or enlarging pictures), its license,
-what it takes on the server's disk, how far an installation is, when it last worked, for which projects (usedBy) and
-which programs run the same files past the server (sharedWith). No tool here edits photos or enlarges yet. Changes nothing.
+from words, editing photos, cutting out the subject, cutting out things in boxes, enlarging pictures, or embedding,
+which is what a search goes by), its license, what it takes on the server's disk,
+how far an installation is, when it last worked, for which projects (usedBy) and which programs run the same files
+past the server (sharedWith). Changes nothing.
 
 *read-only · repeat-safe · may reach outside services.*
 

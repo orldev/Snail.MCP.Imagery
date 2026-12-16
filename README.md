@@ -1,10 +1,11 @@
 # Snail.MCP.Imagery
 
-Draws pictures and takes backgrounds away on a Mac of your own. Two programs:
+Draws, edits, enlarges, cuts out and finds pictures on a Mac of your own. Two programs:
 
 - **`snail-imagery-server`** (`src/Server`) runs on the Mac with the models. It keeps one line of work for every
   project and does one thing at a time: draws from words or from photos through [mflux](https://github.com/filipstrand/mflux), makes pictures
-  larger through it too, cuts out through [ONNX Runtime](https://onnxruntime.ai). It answers over HTTP.
+  larger through it too, cuts out through [ONNX Runtime](https://onnxruntime.ai). Beside the line it turns pictures
+  into vectors, for programs that group pictures or look for similar ones. It answers over HTTP.
 - **`s3l-mcp-imagery`** (`src/Mcp`) runs beside the agent. It asks the server and saves the pictures as files here.
 
 Other programs use the server through its C# client,
@@ -12,10 +13,27 @@ Other programs use the server through its C# client,
 
 ## The tools
 
-`imagery_generate` draws and saves. `imagery_remove_background` cuts the subject of a picture out, or the things inside
-boxes, with masks when asked. `imagery_models` lists the models, what each is for and who uses it, `imagery_model_install` downloads
-one to the server and `imagery_model_remove` deletes it. `imagery_diagnose` says whether the server answers. Their
-parameters: [docs/reference/tools](docs/reference/tools/index.md), written from the server itself.
+| Tool | What it does |
+| --- | --- |
+| `imagery_generate` | draws from words and saves the pictures |
+| `imagery_edit` | draws from 1 to 3 photos and words about them; about five minutes a picture |
+| `imagery_remove_background` | cuts out the subject of a picture or the things inside boxes, with masks when asked |
+| `imagery_enlarge` | makes a picture 2 to 4 times larger |
+| `imagery_search` | finds among the pictures of this machine those that words describe or that are like another one |
+| `imagery_embed` | saves the vectors of pictures and texts in a JSON file, for a program that compares them |
+| `imagery_cancel` | stops a running job, at the server too |
+| `imagery_models` | lists the models, what each is for and who uses it |
+| `imagery_model_install`, `imagery_model_remove` | download a model to the server and delete it |
+| `imagery_diagnose` | says whether the server answers and how busy it is |
+
+What takes time is a job: past the wait the answer is its resource `job://imagery/<kind>/<id>`. No tool writes over a file,
+the next free name is taken. The parameters: [docs/reference/tools](docs/reference/tools/index.md), written from the server itself.
+
+A search and the making of vectors send each picture to the server once: the vectors are remembered in
+`~/.s3l-mcp-imagery/vectors`, in a file for each folder of pictures. A picture is sent again when its size or the time of its last
+change is another, or when the server has another model or revision. The folder cleans itself: every search deletes what nobody has
+looked into for 7 days, and pictures that are gone leave with the next new ones. It may be deleted at any time; do it when a new
+version of the server prepares pictures differently with the same model.
 
 ```bash
 dotnet publish src/Mcp -c Release -r osx-arm64 -p:SnailMcpInstall=true    # ~/.s3l-mcp/Snail.MCP.Imagery/current
@@ -70,6 +88,7 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | `DefaultSubjectModel` | the same for cutting out the subject | `birefnet` |
 | `DefaultBoxesModel` | the same for cutting out by boxes | `sam-vit-b` |
 | `DefaultEnlargingModel` | the same for making pictures larger | `seedvr2-3b` |
+| `DefaultEmbeddingModel` | the same for turning pictures and words into vectors | `siglip2-base-224` |
 | `WorkTimeout` | the longest one drawing from words, one cutout or one enlargement may take | 10 minutes |
 | `EditingTimeout` | the longest each picture of a drawing from photos may take | 30 minutes |
 | `KeptFor` | how long finished pictures are kept | a day |
@@ -96,6 +115,8 @@ Every address but `/health` needs `Authorization: Bearer <key>`. A client sees i
 | `GET /enlargements/{id}?wait=50` | where it stands, the same way |
 | `GET /enlargements/{id}/picture` | the larger picture, PNG; with `/preview` a small JPEG |
 | `DELETE /enlargements/{id}` | removes it, the same way |
+| `POST /embeddings` | turns 1 to 64 pictures into vectors and answers with them: a form with a file `picture` for each, up to 50 MB together, and `request` (JSON, `model`) when the model is not the usual one |
+| `POST /embeddings` | with JSON (`texts`, 1 to 64 of up to 1000 characters, `model`) does the same for words, so that a text finds the pictures it describes |
 | `GET /models` | the models, installed or not: their size, how far an installation is, who uses them |
 | `GET /models/{name}?wait=50` | one model; holds the answer up to `wait` seconds until its installation ends |
 | `PUT /models/{name}` | downloads it; the same again finds the download under way |
@@ -114,6 +135,10 @@ curl -X PUT "$address/cutouts/$(uuidgen)" -H "Authorization: Bearer $key" \
 
 curl -X PUT "$address/enlargements/$(uuidgen)" -H "Authorization: Bearer $key" \
   -F 'request={"scale": 4};type=application/json' -F picture=@car.jpg
+
+curl -X POST "$address/embeddings" -H "Authorization: Bearer $key" -F picture=@car.jpg -F picture=@road.jpg
+
+curl -X POST "$address/embeddings" -H "Authorization: Bearer $key" -d '{"texts": ["a red car", "дорога в горах"]}'
 ```
 
 `width` and `height` may be left out: from words alone a side is then 1024, from photos the picture keeps the shape of the
@@ -126,6 +151,21 @@ as large as the picture, turned the right way up.
 An enlargement keeps the shape of the picture and draws sharper what is in it. What the small picture does not show is
 made up: lettering too small to read becomes other letters. What was transparent comes back on white, and an odd side
 loses its last row.
+
+The vectors come as `embeddings`, in the order of the files: `number` from 1, and a `vector` of `dimensions` numbers and of
+length 1, so the product of two says how alike the pictures are. A file that is no picture, a damaged one or one past the
+limits has an empty `vector` and its own `failure`; the others are not held up by it. Compare only vectors of one `model`
+and `revision`. Nothing of a batch is kept.
+
+Words give such vectors too, near those of the pictures they describe: to find pictures by words, take the pictures whose product
+with the words is the largest. It is far smaller than between two pictures, about 0.1 for the right picture where two pictures of
+one set have 0.7, so a bound found for pictures does not fit words. Any language will do, and English finds best: among 136
+drawings of dishes the name put the right one among the first five 130 times in English and 113 times in Russian. Capitals make
+no difference, and the first 30 to 50 words are read. One empty or too long text refuses the whole batch.
+
+A batch does not stand in the line: it is answered at once while the server draws from words, cuts out or enlarges.
+Batches go one at a time, and a drawing from photos takes all the memory, so a batch waits until it is done. After 50
+seconds of that the answer is 503 with the type `busy`: ask again, as the C# client does by itself.
 
 Pictures are kept for `KeptFor` after the work is finished and then deleted with it, unless the client removes them
 before. What a client sent is deleted as soon as its work is finished. The server looks every ten minutes.
@@ -144,6 +184,7 @@ is done again, and given up after three deaths of the server. Prompts and pictur
 | `birefnet-lite` | BiRefNet lite, faster and rougher | the subject | MIT | 0.2 GB |
 | `sam-vit-b` | Segment Anything ViT-B | boxes | Apache-2.0 | 0.4 GB |
 | `seedvr2-3b` | SeedVR2 3B | larger pictures | Apache-2.0 | 7 GB |
+| `siglip2-base-224` | SigLIP 2 base, 224 pixels, with the half that reads words | vectors | Apache-2.0 | 0.9 GB |
 
 A model has to be installed before it is used, the default ones too: `PUT /models/birefnet`.
 
@@ -152,6 +193,9 @@ Drawing from photos is slow and large: on an M5 Pro with 64 GB one picture of a 
 
 Making pictures larger, on the same Mac and by the size of the result: 1.7 megapixels took 22 seconds and 10 GB, 7
 megapixels 86 seconds and 12 GB, 16.8 megapixels, which is the most, 209 seconds and 18 GB.
+
+Turning pictures into vectors, on the same Mac: 64 small pictures took 2 seconds, one 0.2 seconds, and 12 photos of 37
+megapixels 3.3 seconds, with 0.7 GB for the small ones. One text took 0.4 seconds and 64 took 0.8, with 2 GB.
 
 The weights lie in the Hugging Face cache of the Mac, which other programs use too. The server sees who draws through
 it; the programs that take the files past it have to be named in `Neighbours`. A model is not removed while work
@@ -163,7 +207,8 @@ cache, and it knows which are still needed. The catalog holds each model to one 
 or enlarge it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `ModelCatalog` before updating.
 
 Cutting out runs in a process of its own, `snail-imagery-server cut <folder>`, which the server starts for each cutout:
-a network takes more than 10 GB for a few seconds, and only the end of a process gives all of it back.
+a network takes more than 10 GB for a few seconds, and only the end of a process gives all of it back. Each batch of
+pictures to turn into vectors has one too, `snail-imagery-server embed <folder>`, and one of texts, `snail-imagery-server embed-text <folder>`.
 
 ## Building
 

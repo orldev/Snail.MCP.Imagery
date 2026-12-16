@@ -34,6 +34,12 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
     /// <summary>What makes pictures larger; the real one over the folder's programs when null.</summary>
     public IEnlargementEngine? EnlargementEngine { get; init; }
 
+    /// <summary>What turns pictures into vectors; the real one over the folder's networks when null.</summary>
+    public IEmbeddingEngine? EmbeddingEngine { get; init; }
+
+    /// <summary>The clock of the server; the one of the system when null.</summary>
+    public TimeProvider? Time { get; init; }
+
     public T Part<T>() where T : notnull => Services.GetRequiredService<T>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -59,6 +65,12 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
 
         if (EnlargementEngine is not null)
             builder.ConfigureServices(services => services.AddSingleton(EnlargementEngine));
+
+        if (EmbeddingEngine is not null)
+            builder.ConfigureServices(services => services.AddSingleton(EmbeddingEngine));
+
+        if (Time is not null)
+            builder.ConfigureServices(services => services.AddSingleton(Time));
 
         if (Weights is not null)
             builder.ConfigureServices(services => services.AddSingleton(Weights));

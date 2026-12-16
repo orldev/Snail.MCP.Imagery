@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Configuration;
+using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Line;
 using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
@@ -225,7 +226,7 @@ internal sealed class LineDesk(
     private ImageryRefusal? RefusalToBegin(string client, KnownModel model)
     {
         if (!shelf.IsInstalled(model))
-            return new ImageryRefusal($"The model '{model.Name}' is not installed on the server.", "Install it first, or name another: /models says which are there.", RefusalTypes.NotInstalled);
+            return Refusals.NotInstalled(model.Name);
 
         int unfinished = store.CountUnfinished(client);
 

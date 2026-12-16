@@ -25,7 +25,7 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
     {
         try
         {
-            return IsOfParts(request) ? await OfFormAsync(request, cancellationToken) : await OfJsonAsync(request, cancellationToken);
+            return SentPictures.IsOfParts(request) ? await OfFormAsync(request, cancellationToken) : await OfJsonAsync(request, cancellationToken);
         }
         catch (JsonException failure)
         {
@@ -40,10 +40,6 @@ internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFi
             return (null, Refused.Arguments($"The form cannot be read: {failure.Message}", HowToSend));
         }
     }
-
-    /// <remarks>Not any form: curl -d calls the JSON it sends application/x-www-form-urlencoded.</remarks>
-    private static bool IsOfParts(HttpRequest request) =>
-        request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) is true;
 
     private static async Task<(SentDrawing? Sent, Refused? Refused)> OfJsonAsync(HttpRequest request, CancellationToken cancellationToken)
     {

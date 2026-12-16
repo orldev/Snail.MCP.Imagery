@@ -6,6 +6,12 @@ using Snail.Imagery.Server.Extensions;
 if (args is [CuttingProgram.Command, string folder])
     return CuttingProgram.Run(folder);
 
+if (args is [EmbeddingProgram.Command, string batch])
+    return EmbeddingProgram.Run(batch);
+
+if (args is [EmbeddingProgram.TextCommand, string words])
+    return EmbeddingProgram.RunText(words);
+
 try
 {
     WebApplicationOptions options = new() { Args = args, ContentRootPath = AppContext.BaseDirectory };

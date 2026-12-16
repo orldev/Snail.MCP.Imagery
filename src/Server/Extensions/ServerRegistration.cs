@@ -25,6 +25,7 @@ internal static class ServerRegistration
 
             services.TryAddSingleton(TimeProvider.System);
             services.AddSingleton<Changes>();
+            services.AddSingleton<MemoryRoom>();
             services.AddSingleton<ClientKeys>();
             services.AddSingleton<IPictureFolders, PictureFolders>();
 
@@ -33,6 +34,7 @@ internal static class ServerRegistration
             services.AddDrawings();
             services.AddCutouts();
             services.AddEnlargements();
+            services.AddEmbeddings();
 
             return services;
         }
@@ -54,6 +56,7 @@ internal static class ServerRegistration
             app.MapDrawings();
             app.MapCutouts();
             app.MapEnlargements();
+            app.MapEmbeddings();
             app.MapModels();
             app.MapStatus();
             app.MapFallback(() => new Refused(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());

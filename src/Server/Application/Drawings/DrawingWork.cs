@@ -13,7 +13,7 @@ using Snail.Toolkit.Imagery.Drawings;
 namespace Snail.Imagery.Server.Application.Drawings;
 
 /// <summary>Makes the drawings of the line.</summary>
-internal sealed class DrawingWork(IDrawingEngine engine, IPictureFolders pictures, IOptions<ServerSettings> settings) : KindOfWork<DrawingTask>
+internal sealed class DrawingWork(IDrawingEngine engine, IPictureFolders pictures, MemoryRoom memory, IOptions<ServerSettings> settings) : KindOfWork<DrawingTask>
 {
     /// <inheritdoc/>
     protected override TimeSpan LimitOf(DrawingTask task) =>
@@ -40,6 +40,7 @@ internal sealed class DrawingWork(IDrawingEngine engine, IPictureFolders picture
             }
 
             DrawingInstructions told = new(task.Request.Prompt, model, size.Width, size.Height, task.Steps, task.Seeds) { Photos = photos };
+            using IDisposable? stay = model.IsMemoryFilling ? await memory.EnterAsync(cancellationToken) : null;
             DrawnFiles drawn = await engine.DrawAsync(told, folder, cancellationToken);
 
             return drawn.Failure is null ? Kept(id, task, model, drawn) : WorkOutcome.Failed(drawn.Failure);

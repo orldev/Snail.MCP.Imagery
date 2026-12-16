@@ -14,7 +14,7 @@
 
   <!-- Networks that take and give what the real ones do and find what is dark; make.py beside them writes them. -->
   <ItemGroup>
-    <None Include="../Networks/*.onnx" LinkBase="Networks" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Networks/*.onnx;../Networks/*.model" LinkBase="Networks" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Networks/*.cs" LinkBase="Networks" />
   </ItemGroup>
 

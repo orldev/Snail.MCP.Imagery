@@ -48,4 +48,10 @@ internal sealed record KnownModel
 
     /// <summary>How it draws; null for a model that does not.</summary>
     public DrawingHabits? Drawing { get; init; }
+
+    /// <summary>How many numbers its vectors have; null for a model that makes none.</summary>
+    public int? Dimensions { get; init; }
+
+    /// <summary>Whether it takes the whole memory of the Mac, so that not even embeddings are made beside it.</summary>
+    public bool IsMemoryFilling { get; init; }
 }

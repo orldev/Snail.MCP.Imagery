@@ -71,14 +71,14 @@
           "default": null
         },
         "urgency": {
-          "description": "Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given.",
+          "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
           "type": "string",
           "enum": [
             "low",
             "normal",
             "high"
           ],
-          "default": "high"
+          "default": "normal"
         },
         "wait": {
           "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
@@ -88,6 +88,105 @@
       },
       "required": [
         "prompt",
+        "file"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_edit",
+    "description": "Draw pictures from photos and words about them on the Imagery server: change what is in a photo, put it in another\nplace or style, or bring the things of up to 3 photos together. Saves PNG files on this machine and answers with the\npaths and a small copy of each to look at; the photos stay as they are and no file is written over. The whole picture\nis drawn anew, so small things may change where nothing was asked: look at faces and lettering. To take a background\naway, imagery_remove_background is exact and faster. About five minutes a picture, and nothing else of the line all\nprojects share is done meanwhile, so ask for one picture first. This is a job: past the wait it answers with the\nrunning job, whose resource job://imagery/edit/\u003Cid\u003E carries the result once it ends, and imagery_cancel stops it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "description": "What to make of the photos in words, up to 8000 characters, such as \u0022Put the car of the first photo on the road of the second, in evening light\u0022. Say what stays as it is too.",
+          "type": "string"
+        },
+        "photos": {
+          "description": "The absolute paths of 1 to 3 PNG, JPEG or WebP files on this machine, each up to 50 MB and 50 megapixels; the prompt calls them the first, the second and the third.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "file": {
+          "description": "The absolute path of the .png file to save to, such as /Users/me/pictures/car-evening.png; its folder is made when there is none. Several pictures become car-evening.png, car-evening-2.png and so on.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Width in pixels: a multiple of 16 from 256 to 2048. Without width and height the picture keeps the shape of the first photo at about a megapixel; with one of them the other follows from that shape.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "height": {
+          "description": "Height in pixels: a multiple of 16 from 256 to 2048, left out the same way as width.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "count": {
+          "description": "How many pictures of the same prompt, 1 to 8, each from a seed of its own; 1 when not given.",
+          "type": "integer",
+          "default": 1
+        },
+        "seeds": {
+          "description": "The seeds to draw from, one picture each, up to 8: the same seed, prompt, photos, size, steps and model draw the same picture again. New ones are picked when not given.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          },
+          "default": null
+        },
+        "steps": {
+          "description": "Steps of the model, 1 to 50; the model\u0027s own number when not given, which is right for a distilled model.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed with the purpose editing; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "urgency": {
+          "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "default": "normal"
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "prompt",
+        "photos",
         "file"
       ]
     },
@@ -161,14 +260,14 @@
           "default": null
         },
         "urgency": {
-          "description": "Who goes first when several works wait: high when a person waits, normal, or low for work nobody waits for; high when not given.",
+          "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
           "type": "string",
           "enum": [
             "low",
             "normal",
             "high"
           ],
-          "default": "high"
+          "default": "normal"
         },
         "wait": {
           "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
@@ -190,8 +289,211 @@
     "skill": null
   },
   {
+    "name": "imagery_enlarge",
+    "description": "Make a picture of this machine 2 to 4 times larger on the Imagery server, its details drawn sharper by a model, and save\nit as a PNG. Answers with the path, the size and a small copy; the picture itself stays as it is and no file is written\nover. What the small picture does not show is made up: lettering too small to read becomes other letters. What is\ntransparent comes back on white. Takes from 15 seconds to 4 minutes, more the larger the result, in the line all projects\nshare, so this is a job: past the wait it answers with the running job, whose resource job://imagery/enlarge/\u003Cid\u003E\ncarries the result once it ends.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "picture": {
+          "description": "The absolute path of the PNG, JPEG or WebP file to enlarge, up to 50 MB.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The absolute path of the .png file to save to, such as /Users/me/pictures/lemon-large.png; its folder is made when there is none.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "How many times longer each side becomes, 2 to 4; 2 when not given. The larger picture has at most 16777216 pixels, as many as 4096 by 4096.",
+          "type": "integer",
+          "default": 2
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed with the purpose enlarging; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "urgency": {
+          "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
+          "type": "string",
+          "enum": [
+            "low",
+            "normal",
+            "high"
+          ],
+          "default": "normal"
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "picture",
+        "file"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_search",
+    "description": "Find pictures on this machine by what they show: those that words describe, or those like another picture. Goes through\nthe files and folders given, compares what is in the pictures and not their names, and answers with the nearest, the most\nalike first. There is always a nearest one, so open the first few before you say it is there. The likeness orders the\nanswers of one search: the right picture has about 0.1 for words and about 0.7 for another picture. Each picture goes to\nthe Imagery server once, which keeps nothing of it, and its vector is remembered on this machine, for 7 days after the last search of its folder:\nthe first search of a large folder takes minutes, the next ones a second or two. A stopped search goes on from where it\nwas. No picture is changed. Beside the line of drawings, though while a drawing from photos is made it waits for it. This is\na job: past the wait it answers with the running job, whose resource\njob://imagery/search/\u003Cid\u003E carries the result once it ends.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pictures": {
+          "description": "The absolute paths of the pictures to go through, or of folders: a folder gives every PNG, JPEG and WebP in it and below. Up to 5000 pictures in all.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "words": {
+          "description": "What the picture shows, such as \u0022a red car in front of a garage\u0022, up to 1000 characters, of which the first 30 to 50 words count. Any language, and English finds best. Give this or like, not both.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "like": {
+          "description": "The absolute path of a picture to find others like; it is left out of the answer itself. Give this or words, not both.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "most": {
+          "description": "How many of the nearest pictures to answer with, 1 to 100; 10 when not given.",
+          "type": "integer",
+          "default": 10
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed with the purpose embedding; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "pictures"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_embed",
+    "description": "Turn pictures of this machine and texts into vectors and save them in one JSON file, for a program that groups pictures or\nsearches among them; to find a picture now, imagery_search does it without a file. The file holds model, revision,\ndimensions, pictures (file and vector each) and texts (text and vector each). The vectors have the length 1, so the\nproduct of two is how alike they are; only those of one model and revision compare. Vectors made before are remembered, so only\nnew and changed pictures travel to the server. Answers with the path, the counts and\nthe pictures that could not be read. No file is written over. This is a job: past the wait it answers with the running\njob, whose resource job://imagery/embed/\u003Cid\u003E carries the result once it ends.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The absolute path of the .json file to save to, such as /Users/me/pictures/vectors.json; its folder is made when there is none.",
+          "type": "string"
+        },
+        "pictures": {
+          "description": "The absolute paths of the pictures, or of folders: a folder gives every PNG, JPEG and WebP in it and below. Up to 5000 pictures in all; none when not given, and then there are texts.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "texts": {
+          "description": "Texts in any language, up to 64 of up to 1000 characters, each near the pictures it describes; none when not given, and then there are pictures.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "default": null
+        },
+        "model": {
+          "description": "The name of a model imagery_models lists as installed with the purpose embedding; the server\u0027s usual one when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "wait": {
+          "description": "Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once.",
+          "type": "integer",
+          "default": 60
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_cancel",
+    "description": "Stop a running job of this server, a drawing, an edit, a cutout, an enlargement, a search or an embedding, by the job\nresource its tool answered with: its work leaves the line of the Imagery server or stops there, and others get their turn.\nAnswers with the state the job ended in: cancelled, or succeeded or failed when it ended before. What it saved already\nstays. A download of a model is stopped with imagery_model_remove instead.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "job": {
+          "description": "The job\u0027s resource, job://imagery/\u003Ckind\u003E/\u003Cid\u003E, the uri its tool answered with.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "skill": null
+  },
+  {
     "name": "imagery_models",
-    "description": "List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures\nfrom words, editing photos, cutting out the subject, cutting out things in boxes, or enlarging pictures), its license,\nwhat it takes on the server\u0027s disk, how far an installation is, when it last worked, for which projects (usedBy) and\nwhich programs run the same files past the server (sharedWith). No tool here edits photos or enlarges yet. Changes nothing.",
+    "description": "List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures\nfrom words, editing photos, cutting out the subject, cutting out things in boxes, enlarging pictures, or embedding,\nwhich is what a search goes by), its license, what it takes on the server\u0027s disk,\nhow far an installation is, when it last worked, for which projects (usedBy) and which programs run the same files\npast the server (sharedWith). Changes nothing.",
     "inputSchema": {
       "type": "object",
       "properties": {}

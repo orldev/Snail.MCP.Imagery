@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Version>0.1.0</Version>
-    <Description>MCP server that draws pictures on your own Mac: a prompt goes to the Imagery server, the pictures come back as files.</Description>
+    <Description>MCP server that draws, edits, enlarges, cuts out and finds pictures on your own Mac: the work goes to the Imagery server, the pictures come back as files.</Description>
     <PackageTags>mcp;mcp-server;modelcontextprotocol;ai;image-generation;flux</PackageTags>
     <RepositoryUrl>https://github.com/orldev/Snail.MCP.Imagery</RepositoryUrl>
     <PackageProjectUrl>https://github.com/orldev/Snail.MCP.Imagery</PackageProjectUrl>

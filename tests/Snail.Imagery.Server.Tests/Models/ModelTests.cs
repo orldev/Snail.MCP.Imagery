@@ -26,7 +26,8 @@ public sealed class ModelTests : IDisposable
             ("birefnet", ModelPurpose.Subject, false, true),
             ("birefnet-lite", ModelPurpose.Subject, false, false),
             ("sam-vit-b", ModelPurpose.Boxes, false, true),
-            ("seedvr2-3b", ModelPurpose.Enlarging, false, true)
+            ("seedvr2-3b", ModelPurpose.Enlarging, false, true),
+            ("siglip2-base-224", ModelPurpose.Embedding, false, true)
         ];
 
         Assert.Equal(known, models.Select(model => (model.Name, model.Purpose, model.IsInstalled, model.IsDefault)));
