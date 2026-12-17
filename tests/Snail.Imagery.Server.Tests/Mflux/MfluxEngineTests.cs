@@ -57,6 +57,18 @@ public sealed class MfluxEngineTests : IDisposable
         Assert.DoesNotContain("| 100 |", drawn.Failure.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A child that outlives mflux belongs to launchd by then, and holds the memory of a model as long as it lives.</summary>
+    [Fact]
+    public async Task Draw_WhenMfluxLeavesAChildBehind_StopsIt()
+    {
+        string child = Path.Combine(_pictures, "child");
+
+        await Engine("sleep 60 & echo $! > child; exit 0").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+        int id = int.Parse(await File.ReadAllTextAsync(child), System.Globalization.CultureInfo.InvariantCulture);
+
+        await Eventually.TrueAsync(() => !IsAlive(id));
+    }
+
     [Fact]
     public async Task Draw_Cancelled_StopsWhatMfluxStarted()
     {

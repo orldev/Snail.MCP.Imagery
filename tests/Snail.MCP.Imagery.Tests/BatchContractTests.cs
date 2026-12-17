@@ -185,6 +185,47 @@ public sealed class BatchContractTests(ImageryServerProgram imagery)
         Assert.Single(Directory.GetFiles(source));
     }
 
+    /// <summary>Masks nobody asks for any more may be gone: what was cut out is still there, and is not cut again.</summary>
+    [Fact]
+    public async Task RemoveBackgrounds_AgainWithoutTheMasksThatWereDeleted_PassesOverWhatIsDone()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        string source = Path.GetDirectoryName(imagery.WriteScene("unmasked/lemon.png"))!;
+        string folder = Path.Combine(imagery.Pictures, "unmasked-cut");
+        await client.CallToolAsync("imagery_remove_background_batch", Asking(source, folder, ("withMask", true)));
+
+        File.Delete(Path.Combine(folder, "lemon-mask.png"));
+        CallToolResult again = await client.CallToolAsync("imagery_remove_background_batch", Asking(source, folder));
+
+        Assert.Equal((0, 1, 0), CountsOf(again.Data()!["result"]!));
+        Assert.Null(again.Data()!["result"]!["done"]![0]!["mask"]);
+    }
+
+    /// <summary>The results go above the pictures: none of the pictures lies in it, so none is taken for a result.</summary>
+    [Fact]
+    public async Task RemoveBackgrounds_IntoTheFolderAboveThePictures_SavesEachThere()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        string lemon = imagery.WriteScene("above/raw/lemon.png");
+        string source = Path.GetDirectoryName(lemon)!;
+        string folder = Path.GetDirectoryName(source)!;
+
+        CallToolResult answer = await client.CallToolAsync("imagery_remove_background_batch", Asking(source, folder));
+
+        Assert.Equal([(lemon, Path.Combine(folder, "lemon.png"))], ResultsOf(answer.Data()!["result"]!));
+    }
+
+    [Fact]
+    public async Task RemoveBackgrounds_OfAFileIntoItsOwnFolder_IsRefused()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        string lemon = imagery.WriteScene("own/lemon.png");
+
+        CallToolResult refused = await client.CallToolAsync("imagery_remove_background_batch", Asking(lemon, Path.GetDirectoryName(lemon)!));
+
+        Assert.Equal("arguments", refused.Type());
+    }
+
     private async Task<(int Made, int Skipped, int Failed)> CutAsync(string source, string folder)
     {
         await using McpClient client = await imagery.ConnectedAsync();

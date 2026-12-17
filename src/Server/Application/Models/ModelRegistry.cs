@@ -42,6 +42,9 @@ internal sealed class ModelRegistry(
     public ImageryModel? Find(string name) =>
         catalog.Find(name) is { } model ? Described(model, usage.ModelUses(), usage.Installations()) : null;
 
+    /// <summary>The word the weights of no model are asked for by in place of a name, which no model is given.</summary>
+    public const string UnlistedName = "unlisted";
+
     /// <summary>The weights on this Mac that are of no model of the catalog.</summary>
     public IReadOnlyList<UnlistedModel> Unlisted() => storage.Unlisted(catalog.All);
 
@@ -205,19 +208,27 @@ internal sealed class ModelRegistry(
         return users;
     }
 
+    /// <remarks>The downloads asked for before take their room too: each was let in against the same free bytes, and together they filled the disk.</remarks>
     private ImageryError? ProblemOfSpace(KnownModel model)
     {
-        long missing = model.Bytes - storage.BytesOf(model);
+        long missing = MissingBytesOf(model);
+        long promised = usage.Installations()
+            .Where(installation => installation.Failure is null && !IsOf(model, installation))
+            .Select(installation => catalog.Find(installation.Model))
+            .OfType<KnownModel>()
+            .Sum(MissingBytesOf);
         long free = storage.FreeBytes;
 
-        if (free - missing >= settings.Value.SpareBytes)
+        if (free - promised - missing >= settings.Value.SpareBytes)
             return null;
 
         return new ImageryError(
-            $"The model '{model.Name}' needs {missing} more bytes, and the disk has {free} free, of which {settings.Value.SpareBytes} stay free.",
-            "Remove a model nobody uses first.",
+            $"The model '{model.Name}' needs {missing} more bytes, and the disk has {free} free, of which {promised} go to the downloads asked for before and {settings.Value.SpareBytes} stay free.",
+            "Remove a model nobody uses first, or wait for the downloads under way.",
             ErrorTypes.NoSpace);
     }
+
+    private long MissingBytesOf(KnownModel model) => Math.Max(0, model.Bytes - storage.BytesOf(model));
 
     private ImageryModel Described(KnownModel model, IReadOnlyList<ModelUse> uses, IReadOnlyList<Installation> installations)
     {

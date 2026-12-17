@@ -15,7 +15,7 @@ internal static class ModelEndpoints
         {
             endpoints.MapGet("/models", (ModelRegistry registry) => TypedResults.Json(registry.All(), ServerJson.Default.IReadOnlyListImageryModel));
             endpoints.MapPost("/models", AddAsync);
-            endpoints.MapGet("/models/unlisted", (ModelRegistry registry) => TypedResults.Json(registry.Unlisted(), ServerJson.Default.IReadOnlyListUnlistedModel));
+            endpoints.MapGet($"/models/{ModelRegistry.UnlistedName}", (ModelRegistry registry) => TypedResults.Json(registry.Unlisted(), ServerJson.Default.IReadOnlyListUnlistedModel));
             endpoints.MapGet("/models/{name}", FindAsync);
             endpoints.MapPut("/models/{name}", Install);
             endpoints.MapDelete("/models/{name}", RemoveAsync);

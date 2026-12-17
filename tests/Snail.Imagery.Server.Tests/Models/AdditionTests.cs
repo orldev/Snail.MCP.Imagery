@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Options;
+using Snail.Imagery.Server.Adapters.Sqlite;
+using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
@@ -76,6 +79,15 @@ public sealed class AdditionTests : IDisposable
 
         Assert.Equal("a-z-image-turbo", (await client.Models.AddAsync(new ModelAddition { Repository = "a/Z-Image-Turbo" })).Name);
         Assert.Equal("b-birefnet", (await client.Models.AddAsync(new ModelAddition { Repository = "b/BiRefNet" })).Name);
+    }
+
+    /// <summary>The address of the weights of no model is /models/unlisted: a model of that name could never be asked for.</summary>
+    [Fact]
+    public async Task Add_ARepositoryNamedLikeTheUnlistedWeights_PutsTheOwnerBeforeIt()
+    {
+        await using HostedServer server = With(WrittenHub.Whole("a/unlisted", madeFrom: Turbo));
+
+        Assert.Equal("a-unlisted", (await server.Client().Models.AddAsync(new ModelAddition { Repository = "a/unlisted" })).Name);
     }
 
     [Fact]
@@ -212,6 +224,35 @@ public sealed class AdditionTests : IDisposable
         await using HostedServer server = With(WrittenHub.Whole("a/one", madeFrom: Turbo));
 
         Assert.Equal(ErrorTypes.Forbidden, (await RefusalOf(server.Client(HostedServer.KeynexKey), new ModelAddition { Repository = "a/one" })).Type);
+    }
+
+    /// <summary>A newer server brought a model of the same name: the line of the added one goes, and its repository can be added anew.</summary>
+    [Fact]
+    public async Task Add_ARepositoryWhoseNameABuiltInModelTook_AddsItAnew()
+    {
+        WriteAdded(new AddedModel(ServerFolder.Flux.Name, "z-image-turbo", "someone/one", "r1", "Apache-2.0", ModelPurpose.Drawing, 4000));
+        await using HostedServer server = With(WrittenHub.Whole("someone/one", madeFrom: Turbo));
+
+        ImageryModel added = await server.Client().Models.AddAsync(new ModelAddition { Repository = "someone/one" });
+
+        Assert.Equal("one", added.Name);
+    }
+
+    /// <summary>A model of a family this server no longer knows keeps its line for one that does, and its repository is refused, not failed.</summary>
+    [Fact]
+    public async Task Add_ARepositoryKeptForAnUnknownFamily_IsRefusedAsAConflict()
+    {
+        WriteAdded(new AddedModel("one", "gone", "someone/one", "r1", "Apache-2.0", ModelPurpose.Drawing, 4000));
+        await using HostedServer server = With(WrittenHub.Whole("someone/one", madeFrom: Turbo));
+
+        Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(server.Client(), new ModelAddition { Repository = "someone/one" })).Type);
+    }
+
+    private void WriteAdded(AddedModel model)
+    {
+        using Database database = new(Options.Create(new ServerSettings { DataFolder = _folder.Data }));
+
+        new AddedModelStore(database).Add(model);
     }
 
     private static async Task<ImageryError> RefusalOf(ImageryClient client, ModelAddition addition) =>

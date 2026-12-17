@@ -13,6 +13,9 @@ internal static class PictureSet
     /// <remarks>Every new one of them travels to the Imagery server: a folder named by mistake must not send a whole disk.</remarks>
     public const int MaxPictures = 5000;
 
+    /// <remarks>The disks of a Mac and of Windows take two spellings of one name for one file, unless made otherwise.</remarks>
+    private static readonly StringComparer Names = OperatingSystem.IsMacOS() || OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     private static readonly IReadOnlyList<string> Extensions = [".png", ".jpg", ".jpeg", ".webp"];
 
     /// <remarks>Links are passed by: one that leads back up makes a folder without an end.</remarks>
@@ -32,11 +35,11 @@ internal static class PictureSet
         if (ProblemOf(paths) is { } problem)
             return problem;
 
-        HashSet<string> files = [];
+        HashSet<string> files = new(Names);
 
         foreach (string file in paths.SelectMany(path => FilesOf(path, cancellationToken)))
         {
-            if (file != excluded)
+            if (!Names.Equals(file, excluded))
                 files.Add(file);
 
             if (files.Count > MaxPictures)
@@ -56,20 +59,23 @@ internal static class PictureSet
             return problem;
 
         string place = Path.GetFullPath(folder);
+        IReadOnlyList<string> full = [.. paths.Select(Path.GetFullPath)];
 
-        if (paths.Any(path => Path.GetRelativePath(path, place) == "."))
+        if (full.Any(path => Path.GetRelativePath(RootOf(path), place) == "."))
             return Refusals.Arguments($"folder is '{folder}', where the pictures lie: the next call would take the results for pictures.", "Name another folder, one below it is fine.");
 
         Dictionary<string, PlacedPicture> placed = [];
 
-        foreach (string path in paths.Select(Path.GetFullPath))
+        foreach (string path in full)
         {
-            bool isFolder = Directory.Exists(path);
-            string root = isFolder ? path : Path.GetDirectoryName(path)!;
+            string root = RootOf(path);
+            bool holdsResults = Directory.Exists(path) && IsBelow(root, place);
 
             foreach (string file in FilesOf(path, cancellationToken))
             {
-                if (!isFolder || !IsBelow(place, file))
+                bool isResult = holdsResults && IsBelow(place, file);
+
+                if (!isResult)
                     placed.TryAdd(file, new PlacedPicture(file, Path.Combine(place, Path.ChangeExtension(Path.GetRelativePath(root, file), PictureFile.Extension))));
 
                 if (placed.Count > BatchLimits.MaxPictures)
@@ -89,6 +95,10 @@ internal static class PictureSet
             ? Refusals.Arguments($"pictures names '{missing}'; each is the absolute path of a file or a folder on this machine.", "Send paths that are there.")
             : null;
 
+    /// <summary>The folder a named path gives its pictures from: itself, or the folder of a file.</summary>
+    private static string RootOf(string path) => Directory.Exists(path) ? path : Path.GetDirectoryName(path)!;
+
+    /// <remarks>A folder is below itself.</remarks>
     private static bool IsBelow(string folder, string file)
     {
         string relative = Path.GetRelativePath(folder, file);

@@ -13,10 +13,24 @@ internal static class SettingsFile
     extension(WebApplicationBuilder builder)
     {
         /// <summary>Reads the file <see cref="Variable"/> names, when it is set, over appsettings.json.</summary>
+        /// <remarks>launchd starts the server again every 30 seconds: a file it cannot read is said in one line, not in a trace per start.</remarks>
+        /// <exception cref="StartRefusedException">The file is not there, or is no JSON.</exception>
         public WebApplicationBuilder AddSettingsFile()
         {
-            if (PathIn(builder.Configuration) is { } file)
+            if (PathIn(builder.Configuration) is not { } file)
+                return builder;
+
+            if (!File.Exists(file))
+                throw new StartRefusedException($"{Variable} names {file}, and there is no such file.");
+
+            try
+            {
                 builder.Configuration.AddJsonFile(file, optional: false, reloadOnChange: false);
+            }
+            catch (InvalidDataException unreadable)
+            {
+                throw new StartRefusedException($"{Variable} names {file}, which cannot be read as JSON: {unreadable.GetBaseException().Message}");
+            }
 
             return builder;
         }

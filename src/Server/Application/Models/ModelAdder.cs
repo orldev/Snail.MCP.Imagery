@@ -51,9 +51,25 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
             addition.Purpose ?? family.Purposes[0],
             BytesOf(held, family));
 
-        return catalog.TryAdd(model)
-            ? new AddResult(catalog.Find(model.Name), IsNew: true)
-            : Listed(catalog.FindByRepository(model.Repository) ?? catalog.Find(model.Name)!, addition.Purpose);
+        if (catalog.TryAdd(model))
+            return new AddResult(model.Known(), IsNew: true);
+
+        return catalog.FindByRepository(model.Repository) is { } same ? Listed(same, addition.Purpose) : Refused(Untaken(model));
+    }
+
+    /// <summary>Why a model was not put on the list while no other of its repository is there.</summary>
+    /// <remarks>Its name was taken between the look for one and the addition, or a model this server cannot run keeps it.</remarks>
+    private ImageryError Untaken(AddedModel model)
+    {
+        if (catalog.IsKept(model))
+        {
+            return new ImageryError(
+                $"The name '{model.Name}' or the repository '{model.Repository}' is kept for a model added before, of a family this server does not know.",
+                "A server that knows the family runs it again; until then it is not added anew.",
+                ErrorTypes.Conflict);
+        }
+
+        return new ImageryError($"The name '{model.Name}' was taken by another model a moment ago.", "Ask again: the repository gets a name of its own.", ErrorTypes.Conflict);
     }
 
     private static ImageryError? ProblemOf(ModelAddition addition)
@@ -153,7 +169,7 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
 
     private static bool IsIn(string folder, HubFile file) => file.Path.StartsWith(folder[..^1], StringComparison.Ordinal);
 
-    /// <summary>The family's name for the family itself; for another model the name of its repository, with the owner when that name is taken.</summary>
+    /// <summary>The family's name for the family itself; for another model the name of its repository, with the owner when that name is taken or reserved.</summary>
     private string NameOf(HubModel model, ModelFamily family)
     {
         if (string.Equals(model.Repository, family.Repository, StringComparison.Ordinal) && catalog.Find(family.Name) is null)
@@ -161,7 +177,7 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
 
         string whole = model.Repository.ToLowerInvariant();
         string name = whole[(whole.IndexOf('/', StringComparison.Ordinal) + 1)..];
-        bool isTaken = catalog.Find(name) is not null || ModelFamilies.Find(name) is not null;
+        bool isTaken = catalog.Find(name) is not null || ModelFamilies.Find(name) is not null || name == ModelRegistry.UnlistedName;
 
         return isTaken ? whole.Replace('/', '-') : name;
     }

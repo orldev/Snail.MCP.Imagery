@@ -47,9 +47,10 @@ internal static class ServerRegistration
         /// <summary>The middleware in its order, then every address.</summary>
         /// <remarks>The settings are read first: refused here they are one line for the operator, refused by the starting host a trace.</remarks>
         /// <exception cref="OptionsValidationException">The settings cannot work.</exception>
+        /// <exception cref="StartRefusedException">A setting holds a value its type cannot.</exception>
         public WebApplication UseImageryServer()
         {
-            _ = app.Services.GetRequiredService<IOptions<ServerSettings>>().Value;
+            app.ReadSettings();
 
             app.UseExceptionHandler(failed => failed.Run(context => Refusals.Unforeseen.ToResult().ExecuteAsync(context)));
             app.UseRouting();
@@ -64,6 +65,19 @@ internal static class ServerRegistration
             app.MapFallback(() => new HttpRefusal(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());
 
             return app;
+        }
+
+        /// <remarks>The binder says a value of the wrong type with an <see cref="InvalidOperationException"/> naming the setting, and nothing else is done here.</remarks>
+        private void ReadSettings()
+        {
+            try
+            {
+                _ = app.Services.GetRequiredService<IOptions<ServerSettings>>().Value;
+            }
+            catch (InvalidOperationException unbound)
+            {
+                throw new StartRefusedException($"The settings cannot be read: {unbound.Message}");
+            }
         }
     }
 }

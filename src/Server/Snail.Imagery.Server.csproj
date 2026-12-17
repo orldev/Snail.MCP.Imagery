@@ -12,6 +12,8 @@
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
     <IsPackable>false</IsPackable>
+    <!-- ProcessGroup calls setpgid and execvp, whose arrays the generated marshalling pins. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <PublishDocumentationFile>false</PublishDocumentationFile>
   </PropertyGroup>

@@ -18,8 +18,6 @@ namespace Snail.Imagery.Server.Adapters.Onnx;
 /// </remarks>
 internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
 {
-    private const string Assembly = "snail-imagery-server.dll";
-
     /// <inheritdoc/>
     public string Version { get; } = $"ONNX Runtime {typeof(InferenceSession).Assembly.GetName().Version?.ToString(3)}";
 
@@ -72,18 +70,6 @@ internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
         }
     }
 
-    private static Task<ProgramEnd> RunAsync(string command, string folder, CancellationToken cancellationToken)
-    {
-        (string program, IReadOnlyList<string> itself) = Program();
-
-        return ProgramRun.RunAsync(ProgramRun.StartOf(program, [.. itself, command, folder]), cancellationToken);
-    }
-
-    /// <remarks>The published program is one file. Built and not published it is an assembly beside whatever hosts it, which dotnet runs.</remarks>
-    private static (string Program, IReadOnlyList<string> Arguments) Program()
-    {
-        string assembly = Path.Combine(AppContext.BaseDirectory, Assembly);
-
-        return File.Exists(assembly) ? ("dotnet", [assembly]) : (Environment.ProcessPath!, []);
-    }
+    private static Task<ProgramEnd> RunAsync(string command, string folder, CancellationToken cancellationToken) =>
+        ProgramRun.RunAsync(ProgramRun.StartOfItself([command, folder]), cancellationToken);
 }

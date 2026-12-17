@@ -43,15 +43,18 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore
         """;
 
     /// <summary>Takes over the queue of a server that knew drawings alone.</summary>
+    /// <remarks>
+    /// Work the table holds already is left as it is: a server of drawings alone started again after this one writes its
+    /// table anew, with numbers from 1 and the ids of work this one took over before.
+    /// </remarks>
     private const string Succession =
         """
-        BEGIN;
-        INSERT INTO works (number, id, client, task, state, urgency, model, asked_at, started_at, ended_at, kept_until, interruptions, outcome)
-        SELECT number, id, client, json_object('$type', 'drawing', 'request', json(request), 'steps', steps, 'seeds', json(seeds)),
+        INSERT OR IGNORE INTO works (id, client, task, state, urgency, model, asked_at, started_at, ended_at, kept_until, interruptions, outcome)
+        SELECT id, client, json_object('$type', 'drawing', 'request', json(request), 'steps', steps, 'seeds', json(seeds)),
                state, urgency, model, asked_at, started_at, ended_at, kept_until, interruptions, outcome
-        FROM drawings;
+        FROM drawings
+        ORDER BY number;
         DROP TABLE drawings;
-        COMMIT;
         """;
 
     private const string Columns = "id, client, task, state, model, asked_at, started_at, ended_at, kept_until, outcome";
@@ -68,7 +71,7 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore
         _database.Change(Schema);
 
         if (_database.Count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'drawings'") > 0)
-            _database.Change(Succession);
+            _database.ChangeTogether(Succession);
     }
 
     /// <inheritdoc/>

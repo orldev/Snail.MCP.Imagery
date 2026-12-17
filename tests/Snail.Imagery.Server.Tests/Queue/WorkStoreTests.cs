@@ -40,13 +40,7 @@ public sealed class WorkStoreTests : IDisposable
     {
         Directory.CreateDirectory(_folder.Data);
 
-        using (SqliteConnection former = new(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_folder.Data, "drawings.db"), Pooling = false }.ToString()))
-        {
-            former.Open();
-            using SqliteCommand command = former.CreateCommand();
-            command.CommandText = Former;
-            command.ExecuteNonQuery();
-        }
+        WriteFormer();
 
         using (Database opened = Opened())
             Assert.Equal(1, StoreIn(opened).CountIn(WorkState.Waiting));
@@ -60,6 +54,22 @@ public sealed class WorkStoreTests : IDisposable
         Assert.Equal(("a lemon", 640, 4, 7), (task.Request.Prompt, task.Request.Width, task.Steps, Assert.Single(task.Seeds)));
         Assert.Empty(task.Photos);
         Assert.Equal(9, Assert.Single(drawn.Result!.Pictures).Seed);
+    }
+
+    /// <summary>A server of drawings alone started between two of these writes its table anew, with the ids this one took over before.</summary>
+    [Fact]
+    public void Open_TheFileOfAnEarlierServerAgain_TakesOverWhatIsNew()
+    {
+        Directory.CreateDirectory(_folder.Data);
+        WriteFormer();
+
+        using (Database first = Opened())
+            _ = StoreIn(first);
+
+        WriteFormer();
+        using Database database = Opened();
+
+        Assert.Equal(1, StoreIn(database).CountIn(WorkState.Waiting));
     }
 
     /// <summary>A server that comes after this one finds work that waits in these words, and the one before it wrote the same.</summary>
@@ -93,6 +103,15 @@ public sealed class WorkStoreTests : IDisposable
             """{"$type":"enlargement","request":{"scale":3,"model":null,"urgency":"normal"},"source":{"width":16,"height":8,"hash":"ab"},"urgency":"normal"}"""
         }
     };
+
+    private void WriteFormer()
+    {
+        using SqliteConnection former = new(new SqliteConnectionStringBuilder { DataSource = Path.Combine(_folder.Data, "drawings.db"), Pooling = false }.ToString());
+        former.Open();
+        using SqliteCommand command = former.CreateCommand();
+        command.CommandText = Former;
+        command.ExecuteNonQuery();
+    }
 
     private Database Opened() => new(Options.Create(new ServerSettings { DataFolder = _folder.Data }));
 

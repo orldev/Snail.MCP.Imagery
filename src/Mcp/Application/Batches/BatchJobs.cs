@@ -25,7 +25,7 @@ public sealed class BatchJobs(ILocalFiles files, IWorkHistory history, CutoutJob
     /// <summary>Cutting the subject out of every picture, or what is wrong with the parameters.</summary>
     public Answer<JobWork<BatchResult<BatchedPicture>>> Of(CutoutBatchParameters parameters)
     {
-        PictureStep step = new(WorkKind.Cutout, ModelPurpose.Subject, IsSame, (placed, token) => CutOutAsync(placed, parameters, token));
+        PictureStep step = new(WorkKind.Cutout, ModelPurpose.Subject, parameters.IsMasked ? 2 : 1, IsSame, (placed, token) => CutOutAsync(placed, parameters, token));
 
         return Of(parameters, step);
 
@@ -38,7 +38,7 @@ public sealed class BatchJobs(ILocalFiles files, IWorkHistory history, CutoutJob
         if (parameters.Scale is < EnlargementLimits.MinScale or > EnlargementLimits.MaxScale)
             return Refusals.Arguments($"scale is {parameters.Scale}; it is from {EnlargementLimits.MinScale} to {EnlargementLimits.MaxScale}.", "Send how many times longer each side becomes.");
 
-        PictureStep step = new(WorkKind.Enlargement, ModelPurpose.Enlarging, work => work.Entry.Scale == parameters.Scale, (placed, token) => EnlargeAsync(placed, parameters, token));
+        PictureStep step = new(WorkKind.Enlargement, ModelPurpose.Enlarging, 1, work => work.Entry.Scale == parameters.Scale, (placed, token) => EnlargeAsync(placed, parameters, token));
 
         return Of(parameters, step);
     }
@@ -75,7 +75,7 @@ public sealed class BatchJobs(ILocalFiles files, IWorkHistory history, CutoutJob
             if (await BatchModels.ProblemOfAsync(models, parameters.Model, step.Purpose, cancellationToken) is { } problem)
                 return problem;
 
-            EarlierWork earlier = new(files, DoneBefore(parameters, step, cancellationToken));
+            EarlierWork earlier = new(files, DoneBefore(parameters, step, cancellationToken), step.Results);
             BatchRun<PlacedPicture, BatchedPicture> run = new(new BatchStep<PlacedPicture, BatchedPicture>(placed => placed.Picture, earlier.FindAsync, step.RunAsync), pictures, progress);
             Answer<BatchResult<BatchedPicture>> answer = await run.RunAsync(Path.GetFullPath(parameters.Folder), cancellationToken);
             previews.AddRange(run.Previews);

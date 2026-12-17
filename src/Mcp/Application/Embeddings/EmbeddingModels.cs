@@ -17,8 +17,11 @@ internal static class EmbeddingModels
             .Where(model => model.Purpose == ModelPurpose.Embedding)
             .FirstOrDefault(model => wanted is null ? model.IsDefault : string.Equals(model.Name, wanted, StringComparison.Ordinal));
 
-        return found is null
-            ? Refusals.Arguments($"The server has no model '{wanted}' that makes vectors.", "Leave model out, or name one imagery_models lists with the purpose embedding.")
-            : Answer.Ok(new EmbeddingModel(found.Name, found.Revision));
+        if (found is not null)
+            return Answer.Ok(new EmbeddingModel(found.Name, found.Revision));
+
+        return wanted is null
+            ? Refusals.Arguments("The server has no usual model that makes vectors.", "Name one imagery_models lists with the purpose embedding, or install one with imagery_model_install.")
+            : Refusals.Arguments($"The server has no model '{wanted}' that makes vectors.", "Leave model out, or name one imagery_models lists with the purpose embedding.");
     }
 }

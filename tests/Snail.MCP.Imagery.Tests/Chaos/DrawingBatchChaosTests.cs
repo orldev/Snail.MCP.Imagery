@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Snail.MCP.Imagery.Adapters.Files;
 using Snail.MCP.Imagery.Adapters.History;
+using Snail.MCP.Imagery.Application;
 using Snail.MCP.Imagery.Application.Batches;
 using Snail.MCP.Imagery.Application.Drawings;
 using Snail.MCP.Imagery.Domain.Batches;
@@ -40,6 +41,15 @@ public sealed class DrawingBatchChaosTests : IDisposable
         Assert.Equal("unreachable", stopped.Type);
         Assert.Equal((20 - kept, kept), (result.Made, result.Skipped));
         Assert.Equal(20, Directory.GetFiles(Folder).Length);
+    }
+
+    /// <summary>Loses the server between two pictures of one drawing: the first lies on the disk, and the answer is to say so.</summary>
+    [Fact]
+    public async Task Draw_WhenTheServerIsLostWithinADrawing_NamesWhatItSaved()
+    {
+        Answer<BatchResult<BatchedDrawing>> stopped = await DrawAsync(new DrawingServer(History()) { LostFromPicture = 2 }, [new WantedDrawing("lemon", "a lemon", Count: 2)]);
+
+        Assert.Equal([Path.Combine(Folder, "lemon.png")], Refusals.SavedIn(stopped.Details));
     }
 
     /// <summary>Changes one thing at a time between two calls: what was asked for differently is drawn, and what is there stays.</summary>
@@ -117,6 +127,8 @@ public sealed class DrawingBatchChaosTests : IDisposable
 
         public int LostAfter { get; init; } = int.MaxValue;
 
+        public int LostFromPicture { get; init; } = int.MaxValue;
+
         public IDrawings Drawings => this;
 
         public ICutouts Cutouts => throw new NotSupportedException();
@@ -153,7 +165,7 @@ public sealed class DrawingBatchChaosTests : IDisposable
         }
 
         public Task<byte[]?> ReadPictureAsync(Guid id, int number, PictureVariant variant = PictureVariant.Original, CancellationToken cancellationToken = default) =>
-            Task.FromResult<byte[]?>(Encoding.UTF8.GetBytes($"{id} {number}"));
+            number >= LostFromPicture ? throw new HttpRequestException("connection reset") : Task.FromResult<byte[]?>(Encoding.UTF8.GetBytes($"{id} {number}"));
 
         public Task<bool> TryRemoveAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(true);
 

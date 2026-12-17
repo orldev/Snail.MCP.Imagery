@@ -11,16 +11,26 @@ internal sealed class ModelCatalog
 
     private readonly Lock _gate = new();
 
+    private readonly IReadOnlyList<AddedModel> _unknown;
+
     private volatile IReadOnlyList<KnownModel> _all;
 
     /// <summary>The list as it was when the server stopped.</summary>
-    /// <remarks>A model that came with a newer server takes the place of the same one somebody had added.</remarks>
+    /// <remarks>
+    /// A model that came with a newer server takes the place of the same one somebody had added, whose line goes. One of a
+    /// family this server does not know keeps its line, and its name and repository, for a server that knows it again.
+    /// </remarks>
     public ModelCatalog(IAddedModelStore store)
     {
         _store = store;
-        IEnumerable<KnownModel> added = store.All().Select(model => model.Known()).OfType<KnownModel>();
+        IReadOnlyList<AddedModel> added = store.All();
+        IReadOnlyList<AddedModel> replaced = [.. added.Where(model => BuiltInModels.All.Any(builtIn => IsSame(builtIn, model.Name, model.Repository)))];
 
-        _all = [.. BuiltInModels.All, .. added.Where(model => !BuiltInModels.All.Any(builtIn => IsSame(builtIn, model.Name, model.Repository)))];
+        foreach (AddedModel model in replaced)
+            store.Remove(model.Name);
+
+        _unknown = [.. added.Except(replaced).Where(model => model.Known() is null)];
+        _all = [.. BuiltInModels.All, .. added.Except(replaced).Select(model => model.Known()).OfType<KnownModel>()];
     }
 
     /// <summary>All of them, installed or not.</summary>
@@ -47,7 +57,7 @@ internal sealed class ModelCatalog
     {
         lock (_gate)
         {
-            if (model.Known() is not { } known || _all.Any(listed => IsSame(listed, model.Name, model.Repository)))
+            if (model.Known() is not { } known || _all.Any(listed => IsSame(listed, model.Name, model.Repository)) || IsKept(model))
                 return false;
 
             _store.Add(model);
@@ -70,6 +80,11 @@ internal sealed class ModelCatalog
         }
     }
 
-    private static bool IsSame(KnownModel listed, string name, string repository) =>
-        string.Equals(listed.Name, name, StringComparison.Ordinal) || string.Equals(listed.Repository, repository, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether a model of a family this server does not know holds the name or the repository of <paramref name="model"/>.</summary>
+    public bool IsKept(AddedModel model) => _unknown.Any(unknown => IsSame(unknown.Name, unknown.Repository, model.Name, model.Repository));
+
+    private static bool IsSame(KnownModel listed, string name, string repository) => IsSame(listed.Name, listed.Repository, name, repository);
+
+    private static bool IsSame(string name, string repository, string otherName, string otherRepository) =>
+        string.Equals(name, otherName, StringComparison.Ordinal) || string.Equals(repository, otherRepository, StringComparison.OrdinalIgnoreCase);
 }

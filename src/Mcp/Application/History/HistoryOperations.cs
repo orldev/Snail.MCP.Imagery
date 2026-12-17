@@ -10,6 +10,10 @@ namespace Snail.MCP.Imagery.Application.History;
 /// <param name="history">What this machine remembers.</param>
 public sealed class HistoryOperations(ILocalFiles files, IWorkHistory history)
 {
+    private const string NothingDone = "The history of this machine holds no work: it begins with the first picture drawn, cut out or enlarged through this server.";
+
+    private const string NothingFits = "No work of the history fits these words, kind and days: fewer words or more days find more.";
+
     /// <summary>The work that fits, the newest first; for a file the work behind it, step by step.</summary>
     public async Task<Answer<HistoryList>> FindAsync(HistoryParameters parameters, CancellationToken cancellationToken)
     {
@@ -18,7 +22,20 @@ public sealed class HistoryOperations(ILocalFiles files, IWorkHistory history)
 
         return parameters.File is { } file
             ? await OfPictureAsync(file, cancellationToken)
-            : Answer.Ok(new HistoryList(history.Search(SearchOf(parameters), cancellationToken)));
+            : Answer.Ok(Found(parameters, cancellationToken));
+    }
+
+    private HistoryList Found(HistoryParameters parameters, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PastWork> works = history.Search(SearchOf(parameters), cancellationToken);
+
+        if (works.Count > 0)
+            return new HistoryList(works);
+
+        bool isNarrowed = parameters is not { Words: null, Kind: null, Since: null, Until: null };
+        bool isEmpty = !isNarrowed || history.Search(SearchOf(new HistoryParameters { Most = 1 }), cancellationToken).Count == 0;
+
+        return new HistoryList([]) { Note = isEmpty ? NothingDone : NothingFits };
     }
 
     private async Task<Answer<HistoryList>> OfPictureAsync(string file, CancellationToken cancellationToken)
@@ -57,7 +74,7 @@ public sealed class HistoryOperations(ILocalFiles files, IWorkHistory history)
         {
             PastWork work = works[next];
 
-            foreach (WorkFile source in work.Sources)
+            foreach (WorkFile source in work.Sources.TakeWhile(_ => works.Count < HistoryParameters.MaxFound))
             {
                 if (MakerOf(source.Hash, work.Entry.EndedAt, cancellationToken) is { } maker && !works.Exists(known => IsSame(known, maker)))
                     works.Add(maker);

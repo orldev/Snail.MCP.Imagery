@@ -130,6 +130,25 @@ public sealed class InstallationTests : IDisposable
         Assert.Equal((HttpStatusCode.InsufficientStorage, ErrorTypes.NoSpace), (refused.StatusCode, refused.Error.Type));
     }
 
+    /// <summary>
+    /// Leaves room on the disk for either model alone but not for both, as the real disk stands: each was once let in
+    /// against the same free bytes.
+    /// </summary>
+    [Fact]
+    public async Task StartInstallingModel_WhileAnotherDownloadTakesTheRoom_IsRefused()
+    {
+        long spare = new DriveInfo(_folder.Models).AvailableFreeSpace - ServerFolder.Sam.Bytes - (ServerFolder.BiRefNet.Bytes / 2);
+        HeldWeights weights = new(_folder, isHolding: true);
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:SpareBytes", $"{spare}")) { Weights = weights };
+        ImageryClient client = server.Client();
+
+        await client.Models.StartInstallingAsync(ServerFolder.Sam.Name);
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Models.StartInstallingAsync(ServerFolder.BiRefNet.Name));
+        weights.LetGo();
+
+        Assert.Equal(ErrorTypes.NoSpace, refused.Error.Type);
+    }
+
     [Fact]
     public async Task StartInstallingModel_Unknown_IsRefused()
     {

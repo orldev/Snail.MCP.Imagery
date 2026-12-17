@@ -76,6 +76,10 @@ internal static class Refusals
         return saved.Count == 0 ? failure : failure with { Details = new JsonObject { ["saved"] = saved } };
     }
 
+    /// <summary>The files <see cref="Beside"/> named in the details of a failure; none when it named none.</summary>
+    public static IReadOnlyList<string> SavedIn(object? details) =>
+        details is JsonObject { } named && named["saved"] is JsonArray saved ? [.. saved.Select(file => file!.GetValue<string>())] : [];
+
     /// <remarks>Words past its own limits the server refuses itself; endless ones the client library does not even send, and says so with an exception.</remarks>
     private static bool IsOfWords(Exception failure) => failure is ArgumentOutOfRangeException { ParamName: "request.Prompt" or "request.Texts" };
 }

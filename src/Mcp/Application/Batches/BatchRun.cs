@@ -31,6 +31,8 @@ internal sealed class BatchRun<TItem, TDone>(BatchStep<TItem, TDone> step, IRead
 
     private AnswerFailure? _stop;
 
+    private IReadOnlyList<string> _savedByStop = [];
+
     /// <summary>The small copies of the first results, in the order the answer names them.</summary>
     public IEnumerable<ReadOnlyMemory<byte>> Previews => _shown.Values.SelectMany(pictures => pictures).Select(picture => picture.Preview);
 
@@ -83,16 +85,27 @@ internal sealed class BatchRun<TItem, TDone>(BatchStep<TItem, TDone> step, IRead
             return true;
         }
 
+        IReadOnlyList<string> saved = Refusals.SavedIn(answer.Details);
+
         if (Refusals.IsOfEveryItem(answer.Type))
         {
-            Keep(() => _stop ??= Answer.Failed(answer.Error, $"{answer.Hint} The same call then passes over what is done.".TrimStart(), answer.Type));
+            Keep(() => Stop(Answer.Failed(answer.Error, $"{answer.Hint} The same call then passes over what is done.".TrimStart(), answer.Type), saved));
 
             return false;
         }
 
-        Keep(() => _failed[index] = new FailedItem(step.NameOf(item), answer.Type ?? ErrorTypes.Internal, answer.Error));
+        Keep(() => _failed[index] = new FailedItem(step.NameOf(item), answer.Type ?? ErrorTypes.Internal, answer.Error) { Saved = saved });
 
         return true;
+    }
+
+    private void Stop(AnswerFailure stop, IReadOnlyList<string> saved)
+    {
+        if (_stop is not null)
+            return;
+
+        _stop = stop;
+        _savedByStop = saved;
     }
 
     private void Skip(int index, TDone done)
@@ -146,10 +159,16 @@ internal sealed class BatchRun<TItem, TDone>(BatchStep<TItem, TDone> step, IRead
         return Answer.Ok(result);
     }
 
-    /// <summary>The failure with how far the batch came: what is done lies on the disk, and only the answer can say so.</summary>
+    /// <summary>The failure with how far the batch came and what the item that stopped it saved: those files lie on the disk, and only the answer can say so.</summary>
     private AnswerFailure Stopped(AnswerFailure stop)
     {
-        JsonObject reached = new() { ["done"] = _done.Count, ["failed"] = _failed.Count, ["left"] = items.Count - _done.Count - _failed.Count };
+        JsonObject reached = new()
+        {
+            ["done"] = _done.Count,
+            ["failed"] = _failed.Count,
+            ["left"] = items.Count - _done.Count - _failed.Count,
+            ["saved"] = new JsonArray([.. _savedByStop.Select(file => (JsonNode?)JsonValue.Create(file))])
+        };
 
         return stop with { Details = reached };
     }

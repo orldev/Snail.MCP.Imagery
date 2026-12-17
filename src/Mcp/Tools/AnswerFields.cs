@@ -28,7 +28,15 @@ internal static class AnswerFields
     }
 
     /// <summary>How finished work was done, each work with the fields its kind has and no others.</summary>
-    public static JsonObject Of(HistoryList history) => new() { ["works"] = new JsonArray([.. history.Works.Select(Of)]) };
+    public static JsonObject Of(HistoryList history)
+    {
+        JsonObject fields = new() { ["works"] = new JsonArray([.. history.Works.Select(Of)]) };
+
+        if (history.Note is { } note)
+            fields["note"] = note;
+
+        return fields;
+    }
 
     private static JsonObject Of(PastWork work)
     {

@@ -42,6 +42,21 @@ internal sealed class Database : IDisposable
         }
     }
 
+    /// <summary>Runs statements that answer with nothing, all of them or none.</summary>
+    /// <remarks>A statement that failed between BEGIN and COMMIT of the text itself left the one connection inside the transaction.</remarks>
+    public void ChangeTogether(string sql)
+    {
+        lock (_gate)
+        {
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            using SqliteCommand command = CommandOf(sql, []);
+
+            command.Transaction = transaction;
+            command.ExecuteNonQuery();
+            transaction.Commit();
+        }
+    }
+
     /// <summary>The number a query answers with.</summary>
     public int Count(string sql, params ReadOnlySpan<(string Name, object Value)> values)
     {

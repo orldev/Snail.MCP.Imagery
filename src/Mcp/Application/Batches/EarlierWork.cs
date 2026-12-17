@@ -8,7 +8,8 @@ namespace Snail.MCP.Imagery.Application.Batches;
 /// <summary>What earlier calls have done of a batch, so that a stopped one goes on from where it was.</summary>
 /// <param name="files">The files of this machine.</param>
 /// <param name="works">The works of the history asked for with the same parameters.</param>
-internal sealed class EarlierWork(ILocalFiles files, IEnumerable<PastWork> works)
+/// <param name="results">How many files of each work the call asks for: a mask it does not ask for may be gone.</param>
+internal sealed class EarlierWork(ILocalFiles files, IEnumerable<PastWork> works, int results)
 {
     private readonly ILookup<string, PastWork> _bySource = works
         .Where(work => work.Sources.Count == 1 && work.Files.Count > 0)
@@ -30,10 +31,10 @@ internal sealed class EarlierWork(ILocalFiles files, IEnumerable<PastWork> works
         string hash = WorkFile.HashOf(picture.Span);
 
         return candidates.FirstOrDefault(work => work.Sources[0].Hash == hash) is { } done
-            ? new BatchedPicture(placed.Picture, done.Files[0].Path, done.Files.ElementAtOrDefault(1)?.Path, IsSkipped: true)
+            ? new BatchedPicture(placed.Picture, done.Files[0].Path, results > 1 ? done.Files[1].Path : null, IsSkipped: true)
             : null;
     }
 
     private bool IsStillThere(PastWork work, PlacedPicture placed) =>
-        work.Files.All(file => Path.GetDirectoryName(file.Path) == Path.GetDirectoryName(placed.File) && files.VersionOf(file.Path) is not null);
+        work.Files.Count >= results && work.Files.Take(results).All(file => Path.GetDirectoryName(file.Path) == Path.GetDirectoryName(placed.File) && files.VersionOf(file.Path) is not null);
 }
