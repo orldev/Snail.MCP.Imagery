@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
     The Imagery server of this Mac, started at login and again whenever it ends. {{HOME}} stands for the home folder:
-    the README says how the job is written and loaded. Keys are no part of it: the settings file holds their hashes.
+    docs/server.md says how the job is written and loaded. Keys are no part of it: the settings file holds their hashes.
 -->
 <plist version="1.0">
 <dict>
