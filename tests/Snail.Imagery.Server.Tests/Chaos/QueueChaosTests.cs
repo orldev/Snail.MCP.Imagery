@@ -29,7 +29,7 @@ public sealed class QueueChaosTests : IDisposable
     [Fact]
     public async Task Remove_HalfOfTheWorksWhileTheyAreDrawn_DrawsTheRestAndLeavesNoFiles()
     {
-        using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:MostUnfinished", "1000"));
+        using HostedServer server = new(_folder, new HeldDrawingEngine(), ("Imagery:MaxUnfinished", "1000"));
         IImageryClient client = server.Client();
         Guid[] ids = [.. Enumerable.Range(0, 120).Select(_ => Guid.CreateVersion7())];
 

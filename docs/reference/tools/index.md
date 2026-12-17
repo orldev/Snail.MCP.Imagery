@@ -5,7 +5,7 @@ The names, descriptions and schemas are generated from the server itself, so the
 
 | Tool | Family | What it does |
 | --- | --- | --- |
-| [`imagery_diagnose`](diagnostics.md#imagery_diagnose) | Diagnostics | Say what state this server is in and whether the Imagery server behind it answers: its version, the program that draws, whether it is busy, how many works wa… |
+| [`imagery_diagnose`](diagnostics.md#imagery_diagnose) | Diagnostics | Say what state this server is in and whether the Imagery server behind it answers: the version of each with its commit, the program that draws, whether it is… |
 | [`imagery_generate`](pictures.md#imagery_generate) | Pictures | Draw pictures from words on the Imagery server and save them as PNG files on this machine. |
 | [`imagery_edit`](pictures.md#imagery_edit) | Pictures | Draw pictures from photos and words about them on the Imagery server: change what is in a photo, put it in another place or style, or bring the things of up … |
 | [`imagery_remove_background`](cutouts.md#imagery_remove_background) | Cutouts | Cut things out of a picture on this machine: take the background away and save what is left as a PNG on transparency, as large as the picture. |

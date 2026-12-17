@@ -241,7 +241,7 @@ internal sealed class WorkQueue(
 
         int unfinished = store.CountUnfinished(client);
 
-        return unfinished < settings.Value.MostUnfinished
+        return unfinished < settings.Value.MaxUnfinished
             ? null
             : new ImageryRefusal($"{unfinished} pieces of work of this client are not finished, and that is the most it may have.", "Wait for some to finish, or remove those nobody needs.", RefusalTypes.TooMany);
     }

@@ -103,7 +103,7 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 | `EditingTimeout` | the longest each picture of a drawing from photos may take | 30 minutes |
 | `StallTimeout` | how long the download of a model may go without a new byte before it is given up | 10 minutes |
 | `KeptFor` | how long finished pictures are kept | a day |
-| `MostUnfinished` | unfinished work of one client, of every kind together | 50 |
+| `MaxUnfinished` | unfinished work of one client, of every kind together | 50 |
 
 The server speaks plain HTTP and listens on the loopback address unless `Urls` says otherwise: put TLS in front of it
 before it is reached from outside.
@@ -132,7 +132,7 @@ Every address but `/health` needs `Authorization: Bearer <key>`. A client sees i
 | `GET /models/{name}?wait=50` | one model; holds the answer up to `wait` seconds until its installation ends |
 | `PUT /models/{name}` | downloads it; the same again finds the download under way |
 | `DELETE /models/{name}` | deletes it or stops its download; one others use needs `?evenIfUsed=true` |
-| `GET /status` | version, engine, how many wait, free disk space |
+| `GET /status` | version with its commit, engine, how many wait, free disk space |
 | `GET /health` | `ok` while the server runs |
 
 ```bash

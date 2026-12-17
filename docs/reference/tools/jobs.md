@@ -3,7 +3,7 @@
 ## <code>imagery_<wbr>cancel</code>
 
 Stop a running job of this server, a drawing, an edit, a cutout, an enlargement, a search or an embedding, by the job
-resource its tool answered with: its work leaves the line of the Imagery server or stops there, and others get their turn.
+resource its tool answered with: its work leaves the queue of the Imagery server or stops there, and others get their turn.
 Answers with the state the job ended in: cancelled, or succeeded or failed when it ended before. What it saved already
 stays. A download of a model is stopped with imagery_model_remove instead.
 

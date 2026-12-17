@@ -59,6 +59,18 @@ public sealed class CutoutFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task CutOut_WithABoxInPixels_IsToldWhichBoxAndWhy()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
+        CutoutRequest request = new() { Boxes = [new PictureBox(0.1, 0.2, 0.6, 0.7), new PictureBox(100, 100, 412, 400)] };
+
+        ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Cutouts.CutOutAsync(_picture, request));
+
+        Assert.Equal(RefusalTypes.Arguments, refused.Refusal.Type);
+        Assert.Equal("Box 2 is not a box in the picture: left 100, top 100, right 412, bottom 400.", refused.Refusal.Error);
+    }
+
+    [Fact]
     public async Task StartCutout_SentTwice_CutsOnce()
     {
         HeldCutoutEngine cutter = new();

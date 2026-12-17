@@ -60,7 +60,7 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
         JsonNode? found = Assert.Single(answer.Data()!["result"]!["pictures"]!.AsArray());
 
         Assert.Equal(twin, found!["file"]!.GetValue<string>());
-        Assert.Equal(1, found["likeness"]!.GetValue<double>(), 0.001);
+        Assert.Equal(1, found["similarity"]!.GetValue<double>(), 0.001);
         Assert.Equal(2, answer.Data()!["result"]!["compared"]!.GetValue<int>());
     }
 

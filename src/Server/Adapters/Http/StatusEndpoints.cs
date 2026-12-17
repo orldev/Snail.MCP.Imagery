@@ -24,7 +24,7 @@ internal static class StatusEndpoints
     {
         ImageryStatus status = new()
         {
-            Version = typeof(StatusEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0],
+            Version = typeof(StatusEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
             Client = caller.Name,
             Engine = engine.Version,
             IsBusy = store.CountIn(WorkState.Running) > 0,

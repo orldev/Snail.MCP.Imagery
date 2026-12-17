@@ -65,7 +65,7 @@ public sealed class SearchJobs(ILocalFiles files, PictureEmbedder embedder, IIma
     {
         IEnumerable<FoundPicture> compared = pictures.Select(picture => new FoundPicture(picture.File, Similarity.Of(picture.Vector.Span, wanted.Span)));
 
-        return [.. compared.OrderByDescending(picture => picture.Likeness).Take(most)];
+        return [.. compared.OrderByDescending(picture => picture.Similarity).Take(most)];
     }
 
     /// <summary>The vector of the picture or of the words the search goes by.</summary>

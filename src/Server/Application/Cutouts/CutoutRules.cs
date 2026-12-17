@@ -22,8 +22,8 @@ internal static class CutoutRules
         if (request.Boxes.Count > CutoutLimits.MaxBoxes)
             return Refusals.Arguments($"{request.Boxes.Count} boxes are asked for; the most is {CutoutLimits.MaxBoxes}.", "Ask for the rest as another cutout.");
 
-        if (request.Boxes.FirstOrDefault(box => !IsInside(box)) is { } outside)
-            return Refusals.Arguments($"{outside} is not a box in the picture.", "Edges are shares of the picture from 0 to 1, left less than right and top less than bottom.");
+        if (request.Boxes.Index().FirstOrDefault(numbered => !IsInside(numbered.Item)) is (var index, { } box))
+            return Refusals.Arguments($"Box {index + 1} is not a box in the picture: left {box.Left}, top {box.Top}, right {box.Right}, bottom {box.Bottom}.", "Edges are shares of the picture from 0 to 1, left less than right and top less than bottom.");
 
         if (!Enum.IsDefined(request.Urgency))
             return Refusals.Arguments("urgency is unknown.", "It is low, normal or high.");

@@ -4,11 +4,11 @@
 
 Find pictures on this machine by what they show: those that words describe, or those like another picture. Goes through
 the files and folders given, compares what is in the pictures and not their names, and answers with the nearest, the most
-alike first. There is always a nearest one, so open the first few before you say it is there. The likeness orders the
+alike first. There is always a nearest one, so open the first few before you say it is there. The similarity orders the
 answers of one search: the right picture has about 0.1 for words and about 0.7 for another picture. Each picture goes to
 the Imagery server once, which keeps nothing of it, and its vector is remembered on this machine, for 7 days after the last search of its folder:
 the first search of a large folder takes minutes, the next ones a second or two. A stopped search goes on from where it
-was. No picture is changed. Beside the line of drawings, though while a drawing from photos is made it waits for it. This is
+was. No picture is changed. Beside the queue of drawings, though while a drawing from photos is made it waits for it. This is
 a job: past the wait it answers with the running job, whose resource
 job://imagery/search/&lt;id&gt; carries the result once it ends.
 

@@ -9,14 +9,15 @@ namespace Snail.MCP.Imagery.Tools;
 internal static class AnswerFields
 {
     /// <summary>The state of this server and of the one behind it.</summary>
+    /// <remarks>Both versions carry the commit they were built from, so an answer says which build is installed.</remarks>
     public static JsonObject Of(Diagnosis diagnosis)
     {
-        AssemblyName assembly = typeof(AnswerFields).Assembly.GetName();
+        Assembly assembly = typeof(AnswerFields).Assembly;
 
         return new JsonObject
         {
-            ["server"] = assembly.Name,
-            ["version"] = assembly.Version?.ToString(3),
+            ["server"] = assembly.GetName().Name,
+            ["version"] = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             ["runtime"] = Environment.Version.ToString(),
             ["address"] = diagnosis.Address,
             ["imagery"] = diagnosis.Imagery is { } status ? Of(status) : null,

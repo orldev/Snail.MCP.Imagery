@@ -56,8 +56,8 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
         if (settings.KeptFor <= TimeSpan.Zero)
             yield return $"{NameOf(nameof(settings.KeptFor))} is {settings.KeptFor}; it is more than zero.";
 
-        if (settings.MostUnfinished < 1)
-            yield return $"{NameOf(nameof(settings.MostUnfinished))} is {settings.MostUnfinished}; it is 1 or more.";
+        if (settings.MaxUnfinished < 1)
+            yield return $"{NameOf(nameof(settings.MaxUnfinished))} is {settings.MaxUnfinished}; it is 1 or more.";
 
         if (settings.SpareBytes < 0)
             yield return $"{NameOf(nameof(settings.SpareBytes))} is {settings.SpareBytes}; it is 0 or more.";

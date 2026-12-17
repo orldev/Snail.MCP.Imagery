@@ -6,7 +6,7 @@ Cut things out of a picture on this machine: take the background away and save w
 transparency, as large as the picture. Without boxes the subject of the picture is cut out; with boxes the thing
 inside each, one file per box. Answers with the paths and a small copy of each on a checkerboard: look at the
 edges before calling it good. The picture itself stays as it is, and no file is written over. The Imagery server
-does the work in the line all projects share, so this is a job: past the wait it answers with the running job,
+does the work in the queue all projects share, so this is a job: past the wait it answers with the running job,
 whose resource job://imagery/cutout/&lt;id&gt; carries the result once it ends.
 
 *only adds · every call adds · may reach outside services.*
@@ -18,7 +18,7 @@ whose resource job://imagery/cutout/&lt;id&gt; carries the result once it ends.
 | `boxes` | `array?` | — | `null` | Boxes drawn close around the things to cut out, up to 16, each {left, top, right, bottom} as shares of the picture's width and height from 0 to 1; the subject of the picture when not given. Use them for parts, such as the windows of a car, or when the subject found is the wrong one. |
 | `withMask` | `boolean` | — | `false` | Save a mask beside each file too, lemon-cut-mask.png: grey, white where the thing is; false when not given. |
 | `model` | `string?` | — | `null` | The name of a model imagery_models lists as installed, of the purpose subject without boxes or boxes with them; the server's usual one when not given. |
-| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high. |
+| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high. |
 | `wait` | `integer` | — | `60` | Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once. |
 
 <details><summary>JSON Schema</summary>
@@ -83,7 +83,7 @@ whose resource job://imagery/cutout/&lt;id&gt; carries the result once it ends.
       "default": null
     },
     "urgency": {
-      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
+      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high.",
       "type": "string",
       "enum": [
         "low",

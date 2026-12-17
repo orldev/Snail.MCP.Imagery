@@ -251,9 +251,9 @@ public sealed class DrawingFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task StartDrawing_PastTheMostUnfinished_IsRefused()
+    public async Task StartDrawing_PastMaxUnfinished_IsRefused()
     {
-        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true), ("Imagery:MostUnfinished", "2"));
+        await using HostedServer server = new(_folder, new HeldDrawingEngine(isHolding: true), ("Imagery:MaxUnfinished", "2"));
         ImageryClient client = server.Client();
         await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "1" });
         await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "2" });

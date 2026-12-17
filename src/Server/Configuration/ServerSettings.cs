@@ -55,7 +55,7 @@ internal sealed class ServerSettings
     public TimeSpan KeptFor { get; set; } = TimeSpan.FromDays(1);
 
     /// <summary>The most unfinished work of one client.</summary>
-    public int MostUnfinished { get; set; } = 50;
+    public int MaxUnfinished { get; set; } = 50;
 
     /// <summary>The clients that may draw.</summary>
     public List<ClientSettings> Clients { get; set; } = [];

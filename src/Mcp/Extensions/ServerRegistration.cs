@@ -14,7 +14,7 @@ public static class ServerRegistration
     public const string Instructions =
         """
         Makes pictures on a Mac of your own: the work goes to the Imagery server, where every project's work waits in one
-        line, and what comes of it is saved as files on this machine. imagery_generate draws from words, imagery_edit
+        queue, and what comes of it is saved as files on this machine. imagery_generate draws from words, imagery_edit
         from photos and words about them, imagery_remove_background cuts the subject or the things in boxes out of a
         picture, imagery_enlarge makes a picture 2 to 4 times larger. imagery_search finds among pictures of this machine
         those that words describe or that are like another one, imagery_embed saves the vectors it goes by for a program.

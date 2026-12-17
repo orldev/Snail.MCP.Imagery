@@ -4,7 +4,7 @@
 
 Draw pictures from words on the Imagery server and save them as PNG files on this machine. Answers with the paths
 and a small copy of each picture to look at; a file that is already there is never written over, the next free
-name is taken. The work of all projects waits in one line, and each picture takes the graphics chip a while, so
+name is taken. The work of all projects waits in one queue, and each picture takes the graphics chip a while, so
 this is a job: past the wait it answers with the running job, whose resource job://imagery/generate/&lt;id&gt; carries
 the result once it ends. Draw variants with count, then repeat the chosen one at another size or prompt by its seed.
 
@@ -20,7 +20,7 @@ the result once it ends. Draw variants with count, then repeat the chosen one at
 | `seeds` | `array?` | — | `null` | The seeds to draw from, one picture each, up to 8: the same seed, prompt, size, steps and model draw the same picture again. New ones are picked when not given. |
 | `steps` | `integer?` | — | `null` | Steps of the model, 1 to 50; the model's own number when not given, which is right for a distilled model. |
 | `model` | `string?` | — | `null` | The name of a model imagery_models lists as installed with the purpose drawing; the server's usual one when not given. |
-| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high. |
+| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high. |
 | `wait` | `integer` | — | `60` | Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once. |
 
 <details><summary>JSON Schema</summary>
@@ -80,7 +80,7 @@ the result once it ends. Draw variants with count, then repeat the chosen one at
       "default": null
     },
     "urgency": {
-      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
+      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high.",
       "type": "string",
       "enum": [
         "low",
@@ -110,7 +110,7 @@ Draw pictures from photos and words about them on the Imagery server: change wha
 place or style, or bring the things of up to 3 photos together. Saves PNG files on this machine and answers with the
 paths and a small copy of each to look at; the photos stay as they are and no file is written over. The whole picture
 is drawn anew, so small things may change where nothing was asked: look at faces and lettering. To take a background
-away, imagery_remove_background is exact and faster. About five minutes a picture, and nothing else of the line all
+away, imagery_remove_background is exact and faster. About five minutes a picture, and nothing else of the queue all
 projects share is done meanwhile, so ask for one picture first. This is a job: past the wait it answers with the
 running job, whose resource job://imagery/edit/&lt;id&gt; carries the result once it ends, and imagery_cancel stops it.
 
@@ -127,7 +127,7 @@ running job, whose resource job://imagery/edit/&lt;id&gt; carries the result onc
 | `seeds` | `array?` | — | `null` | The seeds to draw from, one picture each, up to 8: the same seed, prompt, photos, size, steps and model draw the same picture again. New ones are picked when not given. |
 | `steps` | `integer?` | — | `null` | Steps of the model, 1 to 50; the model's own number when not given, which is right for a distilled model. |
 | `model` | `string?` | — | `null` | The name of a model imagery_models lists as installed with the purpose editing; the server's usual one when not given. |
-| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high. |
+| `urgency` | `low` \| `normal` \| `high` | — | `normal` | Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high. |
 | `wait` | `integer` | — | `60` | Seconds to wait for the result before answering with the running job; 60 when not given, 0 answers at once. |
 
 <details><summary>JSON Schema</summary>
@@ -200,7 +200,7 @@ running job, whose resource job://imagery/edit/&lt;id&gt; carries the result onc
       "default": null
     },
     "urgency": {
-      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same line: do not ask for many pictures as high.",
+      "description": "Who goes first when several works wait: high when a person waits for this one picture, normal, or low for work nobody waits for; normal when not given. Other projects stand in the same queue: do not ask for many pictures as high.",
       "type": "string",
       "enum": [
         "low",

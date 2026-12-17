@@ -23,7 +23,7 @@ public sealed class ServerSettingsTests
             WorkTimeout = TimeSpan.Zero,
             EditingTimeout = TimeSpan.Zero,
             KeptFor = TimeSpan.Zero,
-            MostUnfinished = 0,
+            MaxUnfinished = 0,
             SpareBytes = -1,
             Neighbours = [new NeighbourSettings { Models = ["sdxl"] }]
         };
