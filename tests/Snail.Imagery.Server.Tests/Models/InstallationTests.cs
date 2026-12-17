@@ -39,7 +39,7 @@ public sealed class InstallationTests : IDisposable
         weights.LetGo();
         ImageryModel installed = await client.Models.InstallAsync(Wanted);
 
-        Assert.Equal(first.Installation!.AskedAt, second.Installation!.AskedAt);
+        Assert.Equal(first.Installation!.CreatedAt, second.Installation!.CreatedAt);
         Assert.True(installed.IsInstalled);
         Assert.Single(weights.Begun);
     }
@@ -61,7 +61,7 @@ public sealed class InstallationTests : IDisposable
     [Fact]
     public async Task InstallModel_WhenItFails_SaysWhyAndCanBeAskedAgain()
     {
-        HeldWeights weights = new(_folder) { Failure = new ImageryRefusal("no network", null, RefusalTypes.Engine) };
+        HeldWeights weights = new(_folder) { Failure = new ImageryError("no network", null, ErrorTypes.Engine) };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { Weights = weights };
         ImageryClient client = server.Client();
 
@@ -69,7 +69,7 @@ public sealed class InstallationTests : IDisposable
         weights.Failure = null;
         ImageryModel installed = await client.Models.InstallAsync(Wanted);
 
-        Assert.Equal("no network", failed.Installation!.Failure!.Error);
+        Assert.Equal("no network", failed.Installation!.Failure!.Message);
         Assert.True(installed.IsInstalled);
     }
 
@@ -82,7 +82,7 @@ public sealed class InstallationTests : IDisposable
         ImageryModel model = await server.Client().Models.InstallAsync(Wanted);
 
         Assert.False(model.IsInstalled);
-        Assert.Contains("bytes are missing", model.Installation!.Failure!.Error, StringComparison.Ordinal);
+        Assert.Contains("bytes are missing", model.Installation!.Failure!.Message, StringComparison.Ordinal);
     }
 
     /// <summary>A connection that goes silent held back every model asked for after it.</summary>
@@ -97,7 +97,7 @@ public sealed class InstallationTests : IDisposable
         weights.LetGo();
         ImageryModel next = await client.Models.InstallAsync(ServerFolder.SeedVr.Name);
 
-        Assert.Equal(RefusalTypes.Timeout, silent.Installation!.Failure!.Type);
+        Assert.Equal(ErrorTypes.Timeout, silent.Installation!.Failure!.Type);
         Assert.True(next.IsInstalled);
     }
 
@@ -127,7 +127,7 @@ public sealed class InstallationTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Models.StartInstallingAsync(Wanted));
 
-        Assert.Equal((HttpStatusCode.InsufficientStorage, RefusalTypes.NoSpace), (refused.StatusCode, refused.Refusal.Type));
+        Assert.Equal((HttpStatusCode.InsufficientStorage, ErrorTypes.NoSpace), (refused.StatusCode, refused.Error.Type));
     }
 
     [Fact]
@@ -137,8 +137,8 @@ public sealed class InstallationTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Models.StartInstallingAsync("sdxl"));
 
-        Assert.Equal(RefusalTypes.NotFound, refused.Refusal.Type);
-        Assert.Contains("flux2-klein-4b", refused.Refusal.Hint, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.NotFound, refused.Error.Type);
+        Assert.Contains("flux2-klein-4b", refused.Error.Hint, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class InstallationTests : IDisposable
         ImageryException install = await Assert.ThrowsAsync<ImageryException>(() => keynex.Models.StartInstallingAsync(Wanted));
         ImageryException removal = await Assert.ThrowsAsync<ImageryException>(() => keynex.Models.TryRemoveAsync("flux2-klein-4b", evenIfUsed: true));
 
-        Assert.Equal((RefusalTypes.Forbidden, RefusalTypes.Forbidden), (install.Refusal.Type, removal.Refusal.Type));
+        Assert.Equal((ErrorTypes.Forbidden, ErrorTypes.Forbidden), (install.Error.Type, removal.Error.Type));
         Assert.True((await keynex.Models.GetAllAsync())[0].IsInstalled);
         Assert.Empty(weights.Begun);
     }

@@ -11,7 +11,7 @@ namespace Snail.Imagery.Server.Application.Enlargements;
 internal static class EnlargementRules
 {
     /// <summary>Why <paramref name="request"/> cannot be met as it is written; null when it can.</summary>
-    public static ImageryRefusal? ProblemOf(EnlargementRequest request)
+    public static ImageryError? ProblemOf(EnlargementRequest request)
     {
         if (request.Scale is < EnlargementLimits.MinScale or > EnlargementLimits.MaxScale)
             return Refusals.Arguments($"scale is {request.Scale}; it is from {EnlargementLimits.MinScale} to {EnlargementLimits.MaxScale}.");
@@ -25,7 +25,7 @@ internal static class EnlargementRules
     }
 
     /// <summary>Why <paramref name="source"/> cannot be made <paramref name="scale"/> times larger; null when it can.</summary>
-    public static ImageryRefusal? ProblemOf(SourcePicture source, int scale)
+    public static ImageryError? ProblemOf(SourcePicture source, int scale)
     {
         long width = (long)source.Width * scale;
         long height = (long)source.Height * scale;

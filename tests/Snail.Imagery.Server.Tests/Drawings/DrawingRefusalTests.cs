@@ -39,7 +39,7 @@ public sealed class DrawingRefusalTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(Guid.CreateVersion7(), request));
 
-        Assert.Equal((HttpStatusCode.BadRequest, RefusalTypes.Arguments), (refused.StatusCode, refused.Refusal.Type));
+        Assert.Equal((HttpStatusCode.BadRequest, ErrorTypes.Arguments), (refused.StatusCode, refused.Error.Type));
         Assert.Empty(engine.Begun);
     }
 
@@ -60,7 +60,7 @@ public sealed class DrawingRefusalTests : IDisposable
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Put, $"/drawings/{Guid.NewGuid()}", HttpStatusCode.BadRequest, body);
 
-        Assert.Equal(RefusalTypes.Arguments, refusal["type"]!.GetValue<string>());
+        Assert.Equal(ErrorTypes.Arguments, refusal["type"]!.GetValue<string>());
     }
 
     /// <summary>What is left out of the body has the value the library documents, not nothing.</summary>
@@ -103,7 +103,7 @@ public sealed class DrawingRefusalTests : IDisposable
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Get, $"/drawings/{Guid.NewGuid()}?wait={wait}", HttpStatusCode.BadRequest);
 
-        Assert.Equal(RefusalTypes.Arguments, refusal["type"]!.GetValue<string>());
+        Assert.Equal(ErrorTypes.Arguments, refusal["type"]!.GetValue<string>());
     }
 
     /// <summary>An address that is not there is not a drawing that is not there: the client tells them apart by the type.</summary>
@@ -116,7 +116,7 @@ public sealed class DrawingRefusalTests : IDisposable
 
         JsonNode refusal = await SentAsync(server, HttpMethod.Get, address, HttpStatusCode.NotFound);
 
-        Assert.Equal(RefusalTypes.Arguments, refusal["type"]!.GetValue<string>());
+        Assert.Equal(ErrorTypes.Arguments, refusal["type"]!.GetValue<string>());
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class DrawingRefusalTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "a lemon" }));
 
-        Assert.Equal(RefusalTypes.NotInstalled, refused.Refusal.Type);
+        Assert.Equal(ErrorTypes.NotInstalled, refused.Error.Type);
     }
 
     private static async Task<JsonNode> SentAsync(HostedServer server, HttpMethod method, string address, HttpStatusCode expected, string? body = null)

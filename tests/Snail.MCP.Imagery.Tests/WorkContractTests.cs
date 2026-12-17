@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Snail.Sdk.Mcp.Hosting.Jobs;
@@ -87,6 +88,37 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
         CallToolResult refused = await client.CallToolAsync("imagery_edit", Editing(photos, Path.Combine(imagery.Pictures, "never.png"), (name, value)));
 
         Assert.Equal("arguments", refused.Type());
+    }
+
+    /// <summary>Up to 100,000 characters the server refuses, and past them the client library does before sending: the caller sees one kind of answer.</summary>
+    [Theory]
+    [InlineData(DrawingLimits.MaxPromptLength + 1)]
+    [InlineData(100_001)]
+    public async Task Generate_FromTooManyWords_IsRefusedWhoeverNoticesIt(int length)
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        Dictionary<string, object?> asked = new() { ["prompt"] = new string('x', length), ["file"] = Path.Combine(imagery.Pictures, "never.png") };
+
+        CallToolResult refused = await client.CallToolAsync("imagery_generate", asked);
+
+        Assert.Equal("arguments", refused.Type());
+        Assert.Contains($"{length}", refused.Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Puts words without end between two drawings that can be drawn: they fail alone.</summary>
+    [Fact]
+    public async Task GenerateMany_WithTooManyWordsInOne_DrawsTheOthers()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        object[] drawings = [new { name = "first", prompt = "a lemon" }, new { name = "endless", prompt = new string('x', 100_001) }, new { name = "last", prompt = "a lime" }];
+        Dictionary<string, object?> asked = new() { ["drawings"] = drawings, ["folder"] = Path.Combine(imagery.Pictures, "endless") };
+
+        CallToolResult answer = await client.CallToolAsync("imagery_generate_batch", asked);
+
+        Assert.True(answer.IsOk(), answer.Text());
+        JsonNode result = answer.Data()!["result"]!;
+        Assert.Equal(2, result["made"]!.GetValue<int>());
+        Assert.Equal(("endless", "arguments"), (result["failed"]![0]!["name"]!.GetValue<string>(), result["failed"]![0]!["type"]!.GetValue<string>()));
     }
 
     [Fact]

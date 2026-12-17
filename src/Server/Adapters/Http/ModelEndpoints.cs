@@ -71,7 +71,7 @@ internal static class ModelEndpoints
         if (!bool.TryParse(evenIfUsed ?? bool.FalseString, out bool isInsisting))
             return Refusals.Arguments($"evenIfUsed is '{evenIfUsed}'.", "It is true or false.").ToResult();
 
-        ImageryRefusal? refused = await registry.RemoveAsync(caller.Name, name, isInsisting);
+        ImageryError? refused = await registry.RemoveAsync(caller.Name, name, isInsisting);
 
         return refused?.ToResult() ?? TypedResults.NoContent();
     }

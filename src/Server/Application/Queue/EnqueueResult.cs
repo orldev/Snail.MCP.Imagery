@@ -7,4 +7,4 @@ namespace Snail.Imagery.Server.Application.Queue;
 /// <param name="Queued">The work; null when it was refused.</param>
 /// <param name="IsNew">Whether this call made it.</param>
 /// <param name="Refusal">Why not; null when it was accepted.</param>
-internal sealed record EnqueueResult(QueuedWork? Queued, bool IsNew = false, ImageryRefusal? Refusal = null);
+internal sealed record EnqueueResult(QueuedWork? Queued, bool IsNew = false, ImageryError? Refusal = null);

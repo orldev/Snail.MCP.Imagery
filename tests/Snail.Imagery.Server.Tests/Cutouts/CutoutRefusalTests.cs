@@ -36,7 +36,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using MultipartFormDataContent body = new() { { new StringContent(request), "request" }, { Picture(64, 64), "picture", "p.png" } };
 
-        await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class CutoutRefusalTests : IDisposable
         string boxes = string.Join(',', Enumerable.Repeat("""{"left":0.1,"top":0.1,"right":0.4,"bottom":0.9}""", CutoutLimits.MaxBoxes + 1));
         using MultipartFormDataContent body = new() { { new StringContent($$"""{"boxes":[{{boxes}}]}"""), "request" }, { Picture(64, 64), "picture", "p.png" } };
 
-        await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using MultipartFormDataContent body = new() { { new StringContent("<html>"), "picture", "p.png" } };
 
-        await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
     }
 
@@ -62,7 +62,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using MultipartFormDataContent body = new() { { Picture(64, ImageryLimits.MinPictureSide - 1), "picture", "p.png" } };
 
-        await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using MultipartFormDataContent body = new() { { new StringContent("{}"), "request" } };
 
-        await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using ByteArrayContent body = new([1, 2, 3]);
 
-        JsonNode refusal = await IsRefusedAsync(body, HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        JsonNode refusal = await IsRefusedAsync(body, HttpStatusCode.BadRequest, ErrorTypes.Arguments);
 
         Assert.Contains("multipart/form-data", refusal["hint"]!.GetValue<string>(), StringComparison.Ordinal);
     }
@@ -88,7 +88,7 @@ public sealed class CutoutRefusalTests : IDisposable
     {
         using MultipartFormDataContent body = new() { { Picture(64, 64), "picture", "p.png" } };
 
-        JsonNode refusal = await IsRefusedAsync(body, HttpStatusCode.Conflict, RefusalTypes.NotInstalled);
+        JsonNode refusal = await IsRefusedAsync(body, HttpStatusCode.Conflict, ErrorTypes.NotInstalled);
 
         Assert.Contains("'birefnet'", refusal["error"]!.GetValue<string>(), StringComparison.Ordinal);
     }

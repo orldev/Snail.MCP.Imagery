@@ -27,7 +27,7 @@ internal sealed class EnlargementHandler(IEnlargementEngine engine, IPictureFold
     protected override async Task<WorkResult> DoAsync(Guid id, EnlargementTask task, KnownModel model, CancellationToken cancellationToken)
     {
         if (pictures.FindSources(id) is not [string source, ..])
-            return WorkResult.Failed(new ImageryRefusal("The picture of this enlargement is no longer on the server.", "Ask again with the picture.", RefusalTypes.NotFound));
+            return WorkResult.Failed(new ImageryError("The picture of this enlargement is no longer on the server.", "Ask again with the picture.", ErrorTypes.NotFound));
 
         string folder = pictures.Fresh(id);
         string small = Path.Combine(folder, SmallPicture);
@@ -35,7 +35,7 @@ internal sealed class EnlargementHandler(IEnlargementEngine engine, IPictureFold
         try
         {
             if (!pictures.TryFit(source, new PictureSize(task.Source.Width, task.Source.Height), small))
-                return WorkResult.Failed(new ImageryRefusal("The picture cannot be read to its end.", "Send a whole PNG, JPEG or WebP file.", RefusalTypes.Arguments));
+                return WorkResult.Failed(new ImageryError("The picture cannot be read to its end.", "Send a whole PNG, JPEG or WebP file.", ErrorTypes.Arguments));
 
             int shortSide = Math.Min(task.Source.Width, task.Source.Height) * task.Request.Scale;
             EnlargementResult enlarged = await engine.EnlargeAsync(new EnlargementInstructions(small, model, shortSide, Seed), folder, cancellationToken);
@@ -53,7 +53,7 @@ internal sealed class EnlargementHandler(IEnlargementEngine engine, IPictureFold
         DrawnPicture? kept = pictures.Keep(id, number: 1, Seed, file);
 
         return kept is null
-            ? WorkResult.Failed(new ImageryRefusal($"{engine.Version} said it made the picture larger, and the result cannot be read.", null, RefusalTypes.Engine))
+            ? WorkResult.Failed(new ImageryError($"{engine.Version} said it made the picture larger, and the result cannot be read.", null, ErrorTypes.Engine))
             : new WorkResult { Pictures = [kept], Revision = model.Revision, Engine = engine.Version };
     }
 }

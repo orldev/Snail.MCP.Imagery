@@ -144,7 +144,7 @@ public sealed class DrawingJobs(ILocalFiles files, IWorkHistory history, IImager
 
     private static string HintToSave(DrawingReport report)
     {
-        string kept = report.KeptUntil is { } until ? $" The server keeps them until {until:u} as the drawing {report.Id}." : "";
+        string kept = report.ExpiresAt is { } until ? $" The server keeps them until {until:u} as the drawing {report.Id}." : "";
 
         return $"Name a file in a folder this machine can write to and draw again with the same seeds.{kept}";
     }
@@ -168,7 +168,7 @@ public sealed class DrawingJobs(ILocalFiles files, IWorkHistory history, IImager
 
     private static JobProgress? StageOf(DrawingReport report) => report.State switch
     {
-        DrawingState.Waiting => WorkStages.Waiting(report.Ahead),
+        DrawingState.Waiting => WorkStages.Waiting(report.QueuedAhead),
         DrawingState.Drawing => WorkStages.Doing("drawing"),
         _ => null
     };

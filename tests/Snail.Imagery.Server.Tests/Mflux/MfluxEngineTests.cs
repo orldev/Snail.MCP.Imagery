@@ -51,10 +51,10 @@ public sealed class MfluxEngineTests : IDisposable
     {
         DrawingResult drawn = await Engine("seq 1 5000; echo 'out of memory' >&2; exit 3").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
 
-        Assert.Equal(RefusalTypes.Engine, drawn.Failure!.Type);
-        Assert.Contains("exit code 3", drawn.Failure.Error, StringComparison.Ordinal);
-        Assert.Contains("out of memory", drawn.Failure.Error, StringComparison.Ordinal);
-        Assert.DoesNotContain("| 100 |", drawn.Failure.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Engine, drawn.Failure!.Type);
+        Assert.Contains("exit code 3", drawn.Failure.Message, StringComparison.Ordinal);
+        Assert.Contains("out of memory", drawn.Failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("| 100 |", drawn.Failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class MfluxEngineTests : IDisposable
         DrawingResult drawn = await engine.DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
 
         Assert.Null(engine.Version);
-        Assert.Contains("mflux-generate-flux2", drawn.Failure!.Error, StringComparison.Ordinal);
+        Assert.Contains("mflux-generate-flux2", drawn.Failure!.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed class MfluxEngineTests : IDisposable
         EnlargementResult enlarged = await Engine().EnlargeAsync(new EnlargementInstructions("/p/small.png", ServerFolder.SeedVr, 1500, 1), _pictures, CancellationToken.None);
 
         Assert.Null(enlarged.File);
-        Assert.Contains("out of memory", enlarged.Failure!.Error, StringComparison.Ordinal);
+        Assert.Contains("out of memory", enlarged.Failure!.Message, StringComparison.Ordinal);
     }
 
     private static DrawingInstructions Task(string prompt, params int[] seeds) => new(prompt, ServerFolder.Flux, 640, 256, 4, seeds);

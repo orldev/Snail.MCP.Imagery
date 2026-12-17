@@ -72,7 +72,7 @@ internal sealed partial class Installer(
     {
         long since = Stopwatch.GetTimestamp();
         using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, running.Removed);
-        ImageryRefusal? failure = await FailureAsync(running.Model, limit.Token);
+        ImageryError? failure = await FailureAsync(running.Model, limit.Token);
 
         if (stoppingToken.IsCancellationRequested)
             return;
@@ -83,15 +83,15 @@ internal sealed partial class Installer(
     }
 
     /// <remarks>A failure nobody foresaw ends this installation and not the installer. A cancelled one has no reason to tell: its model is removed, or the server stops.</remarks>
-    private async Task<ImageryRefusal?> FailureAsync(KnownModel model, CancellationToken cancellationToken)
+    private async Task<ImageryError?> FailureAsync(KnownModel model, CancellationToken cancellationToken)
     {
         try
         {
             storage.DeleteIncomplete(model);
-            ImageryRefusal? failure = await DownloadAsync(model, cancellationToken);
+            ImageryError? failure = await DownloadAsync(model, cancellationToken);
 
             return failure is null && !storage.IsInstalled(model)
-                ? new ImageryRefusal($"The download of '{model.Name}' ended, and {model.Bytes - storage.BytesOf(model)} bytes are missing.", "Ask for it again: what is there already is not downloaded twice.", RefusalTypes.Engine)
+                ? new ImageryError($"The download of '{model.Name}' ended, and {model.Bytes - storage.BytesOf(model)} bytes are missing.", "Ask for it again: what is there already is not downloaded twice.", ErrorTypes.Engine)
                 : failure;
         }
         catch (OperationCanceledException)
@@ -108,10 +108,10 @@ internal sealed partial class Installer(
 
     /// <summary>Downloads a model, and stops when no new byte came for as long as the settings allow.</summary>
     /// <remarks>The whole download has no limit: 59 GB over a slow line take a day. A silent one would hold back every model after it.</remarks>
-    private async Task<ImageryRefusal?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
+    private async Task<ImageryError?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
     {
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task<ImageryRefusal?> download = weights.DownloadAsync(model, stop.Token);
+        Task<ImageryError?> download = weights.DownloadAsync(model, stop.Token);
         Task stall = StallAsync(model, stop.Token);
         bool isStalled = await Task.WhenAny(download, stall) == stall && !cancellationToken.IsCancellationRequested;
 
@@ -123,7 +123,7 @@ internal sealed partial class Installer(
         }
         catch (OperationCanceledException) when (isStalled)
         {
-            return new ImageryRefusal($"The download of '{model.Name}' stood still for {settings.Value.StallTimeout}.", "Check that the server reaches huggingface.co, then ask for it again: what is there already is not downloaded twice.", RefusalTypes.Timeout);
+            return new ImageryError($"The download of '{model.Name}' stood still for {settings.Value.StallTimeout}.", "Check that the server reaches huggingface.co, then ask for it again: what is there already is not downloaded twice.", ErrorTypes.Timeout);
         }
     }
 

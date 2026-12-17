@@ -71,7 +71,7 @@ public sealed class SavingChaosTests : IDisposable
         await File.WriteAllBytesAsync(scene, [1, 2, 3]);
         CutoutTools tools = new(new Jobs("imagery"), new CutoutJobs(new LocalFiles(), History(), new BreakingServer { LostFrom = 2 }));
 
-        CallToolResult answer = await tools.RemoveBackgroundAsync(scene, file, [new PictureBox(0, 0, 0.5, 1), new PictureBox(0.5, 0, 1, 1)]);
+        CallToolResult answer = await tools.RemoveBackgroundAsync(scene, file, [new Box(0, 0, 0.5, 1), new Box(0.5, 0, 1, 1)]);
 
         Assert.True(File.Exists(file));
         Assert.False(answer.IsOk());
@@ -119,11 +119,11 @@ public sealed class SavingChaosTests : IDisposable
             {
                 Id = Guid.CreateVersion7(),
                 State = DrawingState.Drawn,
-                Ahead = 0,
+                QueuedAhead = 0,
                 Model = "flux2-klein-4b",
                 Steps = 4,
                 Urgency = request.Urgency,
-                AskedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
                 Pictures = [.. request.Seeds.Select((seed, index) => new DrawnPicture(index + 1, seed, 16, 16, 3))]
             };
         }
@@ -151,7 +151,7 @@ public sealed class SavingChaosTests : IDisposable
                 Urgency = Urgency.Normal,
                 Width = 16,
                 Height = 16,
-                AskedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
                 Silhouettes = [.. request!.Boxes.Select((_, index) => new Silhouette(index + 1, 0.5, 0.9))]
             };
 

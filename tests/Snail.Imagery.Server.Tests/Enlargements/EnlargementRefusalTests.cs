@@ -21,18 +21,18 @@ public sealed class EnlargementRefusalTests : IDisposable
     [InlineData("not json")]
     [InlineData("null")]
     public async Task Put_ARequestThatIsNotOne_IsRefusedForItsArguments(string request) =>
-        await IsRefusedAsync(request, Picture(64, 64), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(request, Picture(64, 64), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
 
     [Fact]
     public async Task Put_AFileThatIsNotAPicture_IsRefusedForItsArguments() =>
-        await IsRefusedAsync("{}", "<html>"u8.ToArray(), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync("{}", "<html>"u8.ToArray(), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
 
     [Fact]
     public async Task Put_APictureThatWouldBecomeTooLarge_SaysHowLarge()
     {
         _folder.InstallModel(ServerFolder.SeedVr);
 
-        JsonNode refusal = await IsRefusedAsync("""{"scale":3}""", Picture(1500, 1400), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        JsonNode refusal = await IsRefusedAsync("""{"scale":3}""", Picture(1500, 1400), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
 
         Assert.Contains("4500x4200", refusal["error"]!.GetValue<string>(), StringComparison.Ordinal);
     }
@@ -40,7 +40,7 @@ public sealed class EnlargementRefusalTests : IDisposable
     [Fact]
     public async Task Put_WithTheModelNotInstalled_SaysWhichOne()
     {
-        JsonNode refusal = await IsRefusedAsync("{}", Picture(64, 64), HttpStatusCode.Conflict, RefusalTypes.NotInstalled);
+        JsonNode refusal = await IsRefusedAsync("{}", Picture(64, 64), HttpStatusCode.Conflict, ErrorTypes.NotInstalled);
 
         Assert.Contains("'seedvr2-3b'", refusal["error"]!.GetValue<string>(), StringComparison.Ordinal);
     }

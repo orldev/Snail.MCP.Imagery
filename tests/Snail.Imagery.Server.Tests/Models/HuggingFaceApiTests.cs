@@ -18,7 +18,7 @@ public sealed class HuggingFaceApiTests
     [Fact]
     public async Task Find_AModel_ReadsWhatThePageSays()
     {
-        (HubModel? model, ImageryRefusal? refusal) = await AskAsync(HttpStatusCode.OK, ZImage);
+        (HubModel? model, ImageryError? refusal) = await AskAsync(HttpStatusCode.OK, ZImage);
 
         Assert.Null(refusal);
         Assert.Equal(("Tongyi-MAI/Z-Image", "04cc4abb", "apache-2.0", false), (model!.Repository, model.Revision, model.License, model.IsGated));
@@ -40,16 +40,16 @@ public sealed class HuggingFaceApiTests
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "", RefusalTypes.NotFound)]
-    [InlineData(HttpStatusCode.NotFound, "", RefusalTypes.NotFound)]
-    [InlineData(HttpStatusCode.TooManyRequests, "", RefusalTypes.Engine)]
-    [InlineData(HttpStatusCode.OK, "<html>", RefusalTypes.Engine)]
-    [InlineData(HttpStatusCode.OK, "[]", RefusalTypes.Engine)]
-    [InlineData(HttpStatusCode.OK, """{"id":"a/b"}""", RefusalTypes.Engine)]
-    [InlineData(HttpStatusCode.OK, """{"id":"a/b","sha":"r","siblings":[{"rfilename":"x"}]}""", RefusalTypes.Engine)]
+    [InlineData(HttpStatusCode.Unauthorized, "", ErrorTypes.NotFound)]
+    [InlineData(HttpStatusCode.NotFound, "", ErrorTypes.NotFound)]
+    [InlineData(HttpStatusCode.TooManyRequests, "", ErrorTypes.Engine)]
+    [InlineData(HttpStatusCode.OK, "<html>", ErrorTypes.Engine)]
+    [InlineData(HttpStatusCode.OK, "[]", ErrorTypes.Engine)]
+    [InlineData(HttpStatusCode.OK, """{"id":"a/b"}""", ErrorTypes.Engine)]
+    [InlineData(HttpStatusCode.OK, """{"id":"a/b","sha":"r","siblings":[{"rfilename":"x"}]}""", ErrorTypes.Engine)]
     public async Task Find_WhenTheAnswerIsNoModel_SaysSo(HttpStatusCode status, string body, string type)
     {
-        (HubModel? model, ImageryRefusal? refusal) = await AskAsync(status, body);
+        (HubModel? model, ImageryError? refusal) = await AskAsync(status, body);
 
         Assert.Null(model);
         Assert.Equal(type, refusal!.Type);
@@ -60,9 +60,9 @@ public sealed class HuggingFaceApiTests
     {
         using HttpClient http = new(new Answering(() => throw new HttpRequestException("no route"))) { BaseAddress = HuggingFaceApi.Address };
 
-        (_, ImageryRefusal? refusal) = await new HuggingFaceApi(http).FindAsync("a/b", null, CancellationToken.None);
+        (_, ImageryError? refusal) = await new HuggingFaceApi(http).FindAsync("a/b", null, CancellationToken.None);
 
-        Assert.Contains("no route", refusal!.Error, StringComparison.Ordinal);
+        Assert.Contains("no route", refusal!.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class HuggingFaceApiTests
         Assert.Equal(["https://huggingface.co/api/models/a/b?blobs=true", "https://huggingface.co/api/models/a/b/revision/r1?blobs=true"], hub.Asked);
     }
 
-    private static async Task<(HubModel? Model, ImageryRefusal? Refusal)> AskAsync(HttpStatusCode status, string body)
+    private static async Task<(HubModel? Model, ImageryError? Refusal)> AskAsync(HttpStatusCode status, string body)
     {
         using HttpClient http = new(new Answering(() => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") })) { BaseAddress = HuggingFaceApi.Address };
 

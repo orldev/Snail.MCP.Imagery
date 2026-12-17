@@ -52,7 +52,7 @@ internal sealed class FailingStore(WorkStore store, string sick, int times = 1) 
 
     public IReadOnlyList<Installation> Installations() => Well(nameof(Installations)).Installations();
 
-    public void FailInstallation(string model, ImageryRefusal failure) => Well(nameof(FailInstallation)).FailInstallation(model, failure);
+    public void FailInstallation(string model, ImageryError failure) => Well(nameof(FailInstallation)).FailInstallation(model, failure);
 
     public void RemoveInstallation(string model) => Well(nameof(RemoveInstallation)).RemoveInstallation(model);
 

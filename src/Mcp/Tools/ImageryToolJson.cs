@@ -33,6 +33,6 @@ namespace Snail.MCP.Imagery.Tools;
 [JsonSerializable(typeof(Urgency))]
 [JsonSerializable(typeof(IReadOnlyList<int>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
-[JsonSerializable(typeof(IReadOnlyList<PictureBox>))]
+[JsonSerializable(typeof(IReadOnlyList<Box>))]
 [JsonSerializable(typeof(IReadOnlyList<WantedDrawing>))]
 public sealed partial class ImageryToolJson : JsonSerializerContext;

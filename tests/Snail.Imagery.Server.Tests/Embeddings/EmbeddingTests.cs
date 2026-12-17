@@ -43,8 +43,8 @@ public sealed class EmbeddingTests : IDisposable
 
         Assert.Equal([1, 2, 3, 4, 5], report.Embeddings.Select(embedding => embedding.Number));
         Assert.Equal([768, 0, 0, 0, 768], report.Embeddings.Select(embedding => embedding.Vector.Length));
-        Assert.All(report.Embeddings.Skip(1).Take(3), embedding => Assert.Equal(RefusalTypes.Arguments, embedding.Failure!.Type));
-        Assert.Contains("damaged", report.Embeddings[2].Failure!.Error, StringComparison.Ordinal);
+        Assert.All(report.Embeddings.Skip(1).Take(3), embedding => Assert.Equal(ErrorTypes.Arguments, embedding.Failure!.Type));
+        Assert.Contains("damaged", report.Embeddings[2].Failure!.Message, StringComparison.Ordinal);
     }
 
     /// <summary>What is transparent has a colour nobody sees, and it must not reach the vector.</summary>

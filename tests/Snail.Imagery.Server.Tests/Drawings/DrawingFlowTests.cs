@@ -31,7 +31,7 @@ public sealed class DrawingFlowTests : IDisposable
         Assert.All(report.Pictures, picture => Assert.Equal((640, 256), (picture.Width, picture.Height)));
         Assert.Equal(ServerFolder.Flux.Revision, report.Revision);
         Assert.Equal("held 1.0", report.Engine);
-        Assert.NotNull(report.KeptUntil);
+        Assert.NotNull(report.ExpiresAt);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class DrawingFlowTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Drawings.StartAsync(id, new DrawingRequest { Prompt = "a pear" }));
 
-        Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
+        Assert.Equal((HttpStatusCode.Conflict, ErrorTypes.Conflict), (refused.StatusCode, refused.Error.Type));
     }
 
     /// <summary>Two askings at the same moment are the lost answer and its retry: one drawing, not two.</summary>
@@ -120,8 +120,8 @@ public sealed class DrawingFlowTests : IDisposable
         await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "normal" });
         DrawingReport urgent = await client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "urgent", Urgency = Urgency.High });
 
-        Assert.Equal(1, urgent.Ahead);
-        Assert.Equal(3, (await client.Drawings.FindAsync(low))!.Ahead);
+        Assert.Equal(1, urgent.QueuedAhead);
+        Assert.Equal(3, (await client.Drawings.FindAsync(low))!.QueuedAhead);
         ImageryStatus status = await client.GetStatusAsync();
         Assert.Equal((true, 3, "folio"), (status.IsBusy, status.Waiting, status.Client));
 
@@ -202,13 +202,13 @@ public sealed class DrawingFlowTests : IDisposable
     [Fact]
     public async Task Draw_WhenTheEngineFails_SaysWhyAndGoesOnWithTheLine()
     {
-        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? new DrawingResult([], new ImageryRefusal("no memory", null, RefusalTypes.Engine)) : null! };
+        HeldDrawingEngine engine = new() { Instead = task => task.Prompt == "bad" ? new DrawingResult([], new ImageryError("no memory", null, ErrorTypes.Engine)) : null! };
         await using HostedServer server = new(_folder, engine);
 
         DrawingReport bad = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "bad" });
         DrawingReport good = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "good" });
 
-        Assert.Equal((DrawingState.Failed, "no memory"), (bad.State, bad.Failure!.Error));
+        Assert.Equal((DrawingState.Failed, "no memory"), (bad.State, bad.Failure!.Message));
         Assert.Equal(DrawingState.Drawn, good.State);
     }
 
@@ -221,8 +221,8 @@ public sealed class DrawingFlowTests : IDisposable
         DrawingReport bad = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "bad" });
         DrawingReport good = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "good" });
 
-        Assert.Equal(RefusalTypes.Internal, bad.Failure!.Type);
-        Assert.DoesNotContain("secret", bad.Failure.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Internal, bad.Failure!.Type);
+        Assert.DoesNotContain("secret", bad.Failure.Message, StringComparison.Ordinal);
         Assert.Equal(DrawingState.Drawn, good.State);
     }
 
@@ -234,7 +234,7 @@ public sealed class DrawingFlowTests : IDisposable
 
         DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
-        Assert.Equal(RefusalTypes.Engine, report.Failure!.Type);
+        Assert.Equal(ErrorTypes.Engine, report.Failure!.Type);
         Assert.Empty(report.Pictures);
     }
 
@@ -246,7 +246,7 @@ public sealed class DrawingFlowTests : IDisposable
 
         DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
 
-        Assert.Equal(RefusalTypes.Timeout, report.Failure!.Type);
+        Assert.Equal(ErrorTypes.Timeout, report.Failure!.Type);
         Assert.Single(engine.Stopped);
     }
 
@@ -261,7 +261,7 @@ public sealed class DrawingFlowTests : IDisposable
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" }));
         DrawingReport other = await server.Client(HostedServer.KeynexKey).Drawings.StartAsync(Guid.CreateVersion7(), new DrawingRequest { Prompt = "3" });
 
-        Assert.Equal(RefusalTypes.TooMany, refused.Refusal.Type);
+        Assert.Equal(ErrorTypes.TooMany, refused.Error.Type);
         Assert.Equal(DrawingState.Waiting, other.State);
     }
 
@@ -306,7 +306,7 @@ public sealed class DrawingFlowTests : IDisposable
 
         queue.Recover();
 
-        Assert.Equal(RefusalTypes.Interrupted, (await client.Drawings.FindAsync(id))!.Failure!.Type);
+        Assert.Equal(ErrorTypes.Interrupted, (await client.Drawings.FindAsync(id))!.Failure!.Type);
     }
 
     [Fact]

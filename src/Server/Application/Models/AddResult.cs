@@ -7,4 +7,4 @@ namespace Snail.Imagery.Server.Application.Models;
 /// <param name="Model">The model; null when it was refused.</param>
 /// <param name="IsNew">Whether this call put it there.</param>
 /// <param name="Refusal">Why not; null when it is there.</param>
-internal sealed record AddResult(KnownModel? Model, bool IsNew = false, ImageryRefusal? Refusal = null);
+internal sealed record AddResult(KnownModel? Model, bool IsNew = false, ImageryError? Refusal = null);

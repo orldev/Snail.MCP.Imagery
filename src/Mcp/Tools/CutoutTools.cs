@@ -21,7 +21,7 @@ public sealed class CutoutTools(Jobs jobs, CutoutJobs cutouts)
     public async Task<CallToolResult> RemoveBackgroundAsync(
         [Description(ToolDescriptions.Picture)] string picture,
         [Description(ToolDescriptions.CutoutFile)] string file,
-        [Description(ToolDescriptions.Boxes)] IReadOnlyList<PictureBox>? boxes = null,
+        [Description(ToolDescriptions.Boxes)] IReadOnlyList<Box>? boxes = null,
         [Description(ToolDescriptions.WithMask)] bool withMask = false,
         [Description(ToolDescriptions.CutoutModel)] string? model = null,
         [Description(ToolDescriptions.Urgency)] Urgency urgency = Urgency.Normal,

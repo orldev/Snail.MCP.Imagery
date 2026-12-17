@@ -91,7 +91,7 @@ public sealed class PictureEmbedder(IVectorCache cache, ILocalFiles pictures)
             SentPicture picture = read[embedding.Number - 1];
 
             if (embedding.Failure is { } failure)
-                unread.Add(new UnreadablePicture(picture.File, failure.Error));
+                unread.Add(new UnreadablePicture(picture.File, failure.Message));
             else
                 made.Add(new VersionedVector(picture.File, picture.Version, embedding.Vector));
         }

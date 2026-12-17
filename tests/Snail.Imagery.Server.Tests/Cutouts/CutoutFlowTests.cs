@@ -51,10 +51,10 @@ public sealed class CutoutFlowTests : IDisposable
         HeldCutoutEngine cutter = new();
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
-        CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, new CutoutRequest { Boxes = [new PictureBox(0.1, 0.2, 0.6, 0.7)] });
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, new CutoutRequest { Boxes = [new Box(0.1, 0.2, 0.6, 0.7)] });
 
         Assert.Equal(ServerFolder.Sam.Name, report.Model);
-        Assert.Equal(new PictureBox(0.1, 0.2, 0.6, 0.7), Assert.Single(cutter.Begun.Single().Boxes));
+        Assert.Equal(new Box(0.1, 0.2, 0.6, 0.7), Assert.Single(cutter.Begun.Single().Boxes));
         Assert.Equal(2, cutter.Begun.Single().Networks.Count);
     }
 
@@ -62,12 +62,12 @@ public sealed class CutoutFlowTests : IDisposable
     public async Task CutOut_WithABoxInPixels_IsToldWhichBoxAndWhy()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = new HeldCutoutEngine() };
-        CutoutRequest request = new() { Boxes = [new PictureBox(0.1, 0.2, 0.6, 0.7), new PictureBox(100, 100, 412, 400)] };
+        CutoutRequest request = new() { Boxes = [new Box(0.1, 0.2, 0.6, 0.7), new Box(100, 100, 412, 400)] };
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Cutouts.CutOutAsync(_picture, request));
 
-        Assert.Equal(RefusalTypes.Arguments, refused.Refusal.Type);
-        Assert.Equal("Box 2 is not a box in the picture: left 100, top 100, right 412, bottom 400.", refused.Refusal.Error);
+        Assert.Equal(ErrorTypes.Arguments, refused.Error.Type);
+        Assert.Equal("Box 2 is not a box in the picture: left 100, top 100, right 412, bottom 400.", refused.Error.Message);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class CutoutFlowTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Cutouts.StartAsync(id, other, Lite));
 
-        Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
+        Assert.Equal((HttpStatusCode.Conflict, ErrorTypes.Conflict), (refused.StatusCode, refused.Error.Type));
     }
 
     /// <summary>One queue for both kinds: a cutout waits for the drawing before it.</summary>
@@ -116,7 +116,7 @@ public sealed class CutoutFlowTests : IDisposable
         engine.LetGo();
         await Eventually.TrueAsync(() => server.Part<WorkStore>().CountIn(WorkState.Done) == 2);
 
-        Assert.Equal((CutoutState.Waiting, 1, false), (waiting.State, waiting.Ahead, wasBegun));
+        Assert.Equal((CutoutState.Waiting, 1, false), (waiting.State, waiting.QueuedAhead, wasBegun));
         Assert.Equal(CutoutState.Cut, (await client.Cutouts.FindAsync(id))!.State);
     }
 
@@ -171,12 +171,12 @@ public sealed class CutoutFlowTests : IDisposable
     [Fact]
     public async Task CutOut_WhenTheCutterFails_AnswersWithTheReason()
     {
-        HeldCutoutEngine cutter = new() { Instead = new CutoutResult([], new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        HeldCutoutEngine cutter = new() { Instead = new CutoutResult([], new ImageryError("out of memory", null, ErrorTypes.Engine)) };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { CutoutEngine = cutter };
 
         CutoutReport report = await server.Client().Cutouts.CutOutAsync(_picture, Lite);
 
-        Assert.Equal((CutoutState.Failed, "out of memory"), (report.State, report.Failure!.Error));
+        Assert.Equal((CutoutState.Failed, "out of memory"), (report.State, report.Failure!.Message));
         Assert.Empty(FilesIn("sources"));
     }
 

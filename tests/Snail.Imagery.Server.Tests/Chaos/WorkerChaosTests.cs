@@ -67,7 +67,7 @@ public sealed class WorkerChaosTests : IDisposable
         File.WriteAllText(Path.Combine(locked, "inner"), "");
         File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
-        return new DrawingResult([], new ImageryRefusal("broken", null, RefusalTypes.Engine));
+        return new DrawingResult([], new ImageryError("broken", null, ErrorTypes.Engine));
     }
 
     /// <summary>How many times the server is started, as launchd does after each death, until a sound drawing is drawn.</summary>

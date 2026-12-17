@@ -8,4 +8,4 @@ namespace Snail.Imagery.Server.Domain.Cutouts;
 /// <param name="Purpose">What the model is for: the subject, or boxes.</param>
 /// <param name="Networks">The files of the model, in the order of the catalog.</param>
 /// <param name="Boxes">The boxes; empty for the subject.</param>
-internal sealed record CutoutInstructions(string Source, ModelPurpose Purpose, IReadOnlyList<string> Networks, IReadOnlyList<PictureBox> Boxes);
+internal sealed record CutoutInstructions(string Source, ModelPurpose Purpose, IReadOnlyList<string> Networks, IReadOnlyList<Box> Boxes);

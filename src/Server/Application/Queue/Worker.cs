@@ -89,7 +89,7 @@ internal sealed partial class Worker(
         {
             return catalog.Find(work.Model) is { } model && storage.IsInstalled(model)
                 ? await KindOf(work).DoAsync(work.Id, work.Task, model, limit)
-                : WorkResult.Failed(new ImageryRefusal($"The model '{work.Model}' is no longer on the server.", "Ask again with another model.", RefusalTypes.NotInstalled));
+                : WorkResult.Failed(new ImageryError($"The model '{work.Model}' is no longer on the server.", "Ask again with another model.", ErrorTypes.NotInstalled));
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || running.IsGivingWay)
         {
@@ -97,7 +97,7 @@ internal sealed partial class Worker(
         }
         catch (OperationCanceledException)
         {
-            return WorkResult.Failed(new ImageryRefusal($"The work took longer than {KindOf(work).LimitOf(work.Task)}.", "Ask for less: a smaller picture or scale, fewer seeds, steps or boxes.", RefusalTypes.Timeout));
+            return WorkResult.Failed(new ImageryError($"The work took longer than {KindOf(work).LimitOf(work.Task)}.", "Ask for less: a smaller picture or scale, fewer seeds, steps or boxes.", ErrorTypes.Timeout));
         }
         catch (Exception failure)
         {

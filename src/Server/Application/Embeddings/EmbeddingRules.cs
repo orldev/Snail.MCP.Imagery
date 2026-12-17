@@ -10,7 +10,7 @@ namespace Snail.Imagery.Server.Application.Embeddings;
 internal static class EmbeddingRules
 {
     /// <summary>Why a batch of <paramref name="count"/> pictures cannot be met as it is asked for; null when it can.</summary>
-    public static ImageryRefusal? ProblemOf(EmbeddingRequest request, int count)
+    public static ImageryError? ProblemOf(EmbeddingRequest request, int count)
     {
         if (count > EmbeddingLimits.MaxPictures)
             return Refusals.Arguments($"{count} pictures are sent; the most is {EmbeddingLimits.MaxPictures}.", "Send the rest as another batch.");
@@ -20,7 +20,7 @@ internal static class EmbeddingRules
 
     /// <summary>Why a batch of texts cannot be met as it is asked for; null when it can.</summary>
     /// <remarks>One bad text refuses them all, unlike a bad picture: a client writes its texts, and a file comes to it as it is.</remarks>
-    public static ImageryRefusal? ProblemOf(TextEmbeddingRequest request)
+    public static ImageryError? ProblemOf(TextEmbeddingRequest request)
     {
         if (request.Texts.Count is 0 or > EmbeddingLimits.MaxTexts)
             return Refusals.Arguments($"{request.Texts.Count} texts are sent; it is 1 to {EmbeddingLimits.MaxTexts}.", "Send the rest as another batch.");
@@ -37,7 +37,7 @@ internal static class EmbeddingRules
         return ProblemOf(request.Model);
     }
 
-    private static ImageryRefusal? ProblemOf(string? model) =>
+    private static ImageryError? ProblemOf(string? model) =>
         model is not null && BuiltInModels.Find(model, ModelPurpose.Embedding) is null
             ? Refusals.Arguments($"There is no model '{model}' that makes vectors.", $"Name one of: {BuiltInModels.NamesFor(ModelPurpose.Embedding)}; or none for the usual one.")
             : null;

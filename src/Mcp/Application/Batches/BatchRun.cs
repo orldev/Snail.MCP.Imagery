@@ -90,7 +90,7 @@ internal sealed class BatchRun<TItem, TDone>(BatchStep<TItem, TDone> step, IRead
             return false;
         }
 
-        Keep(() => _failed[index] = new FailedItem(step.NameOf(item), answer.Type ?? RefusalTypes.Internal, answer.Error));
+        Keep(() => _failed[index] = new FailedItem(step.NameOf(item), answer.Type ?? ErrorTypes.Internal, answer.Error));
 
         return true;
     }

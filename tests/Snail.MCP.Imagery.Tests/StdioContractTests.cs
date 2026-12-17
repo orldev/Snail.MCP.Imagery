@@ -232,7 +232,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
     {
         await using McpClient client = await ConnectedAsync();
         string file = Path.Combine(imagery.Pictures, "boxes", "thing.png");
-        PictureBox[] boxes = [new(0.58, 0.36, 0.92, 0.84), new(0.4, 0.8, 0.5, 0.95), new(0.09, 0.18, 0.31, 0.62)];
+        Box[] boxes = [new(0.58, 0.36, 0.92, 0.84), new(0.4, 0.8, 0.5, 0.95), new(0.09, 0.18, 0.31, 0.62)];
 
         JobReport report = await client.CallJobAsync("imagery_remove_background", Cutting(imagery.WriteScene("boxes.png"), file, ("boxes", boxes.Select(Edges))));
         JsonElement result = report.Result!.Value;
@@ -252,7 +252,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
 
         CallToolResult failed = await client.CallToolAsync(
             "imagery_remove_background",
-            Cutting(imagery.WriteScene("nothing.png"), file, ("boxes", new[] { Edges(new PictureBox(0.4, 0.8, 0.5, 0.95)) })));
+            Cutting(imagery.WriteScene("nothing.png"), file, ("boxes", new[] { Edges(new Box(0.4, 0.8, 0.5, 0.95)) })));
 
         Assert.Equal("nothingFound", failed.Type());
         Assert.False(File.Exists(file));
@@ -335,7 +335,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
         return arguments;
     }
 
-    private static Dictionary<string, double> Edges(PictureBox box) =>
+    private static Dictionary<string, double> Edges(Box box) =>
         new() { ["left"] = box.Left, ["top"] = box.Top, ["right"] = box.Right, ["bottom"] = box.Bottom };
 
     private static Dictionary<string, object?> Naming(string model) => new() { ["name"] = model };

@@ -7,5 +7,5 @@ namespace Snail.Imagery.Server.Application.Ports;
 internal interface IModelHub
 {
     /// <summary>What the hub says of a repository at <paramref name="revision"/>, the newest when null; or why it says nothing.</summary>
-    Task<(HubModel? Model, ImageryRefusal? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken);
+    Task<(HubModel? Model, ImageryError? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken);
 }

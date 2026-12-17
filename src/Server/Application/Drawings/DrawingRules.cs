@@ -10,7 +10,7 @@ namespace Snail.Imagery.Server.Application.Drawings;
 internal static class DrawingRules
 {
     /// <summary>Why <paramref name="request"/> cannot be drawn by a model of <paramref name="catalog"/> for <paramref name="purpose"/> as it is written; null when it can.</summary>
-    public static ImageryRefusal? ProblemOf(DrawingRequest request, ModelPurpose purpose, ModelCatalog catalog)
+    public static ImageryError? ProblemOf(DrawingRequest request, ModelPurpose purpose, ModelCatalog catalog)
     {
         if (string.IsNullOrWhiteSpace(request.Prompt))
             return Refusals.Arguments("prompt is empty.", "Say in words what to draw.");
@@ -32,13 +32,13 @@ internal static class DrawingRules
         return ProblemOfSide("width", request.Width) ?? ProblemOfSide("height", request.Height) ?? ProblemOfSeeds(request.Seeds);
     }
 
-    private static ImageryRefusal? ProblemOfSide(string name, int? side) =>
+    private static ImageryError? ProblemOfSide(string name, int? side) =>
         side is null or >= DrawingLimits.MinSide and <= DrawingLimits.MaxSide && (side ?? 0) % DrawingLimits.SideStep == 0
             ? null
             : Refusals.Arguments($"{name} is {side}; it is a multiple of {DrawingLimits.SideStep} from {DrawingLimits.MinSide} to {DrawingLimits.MaxSide}.");
 
     /// <remarks>Null is checked although the type says there is none: the generated JSON lets an explicit null through a set property.</remarks>
-    private static ImageryRefusal? ProblemOfSeeds(IReadOnlyList<int>? seeds)
+    private static ImageryError? ProblemOfSeeds(IReadOnlyList<int>? seeds)
     {
         if (seeds is null)
             return Refusals.Arguments("seeds is null.", "Send a list of seeds, or leave it out.");

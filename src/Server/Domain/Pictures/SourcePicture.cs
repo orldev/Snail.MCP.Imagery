@@ -11,7 +11,7 @@ internal sealed record SourcePicture(int Width, int Height, string Hash)
     /// <summary>Why the server does not take <paramref name="picture"/>; null when it does.</summary>
     /// <param name="picture">The picture; null when its file is not one.</param>
     /// <param name="name">What a refusal calls it.</param>
-    public static ImageryRefusal? ProblemOf(SourcePicture? picture, string name = "The picture")
+    public static ImageryError? ProblemOf(SourcePicture? picture, string name = "The picture")
     {
         if (picture is null)
             return Refusals.Arguments($"{name} cannot be read.", "Send a whole PNG, JPEG or WebP file.");

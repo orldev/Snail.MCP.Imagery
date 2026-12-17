@@ -33,7 +33,7 @@ public sealed class AdditionTests : IDisposable
         DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Model = added.Name });
 
         Assert.Equal(("my-z-image", "My-Z-Image", ModelPurpose.Drawing, "Apache-2.0"), (added.Name, added.Title, added.Purpose, added.License));
-        Assert.Equal((4000L, "r1", 9, true, false), (added.Bytes, added.Revision, added.UsualSteps, added.IsAdded, added.IsInstalled));
+        Assert.Equal((4000L, "r1", 9, true, false), (added.Bytes, added.Revision, added.DefaultSteps, added.IsAdded, added.IsInstalled));
         Assert.True(installed.IsInstalled);
         Assert.Equal((DrawingState.Drawn, "my-z-image", 9), (report.State, report.Model, report.Steps));
         Assert.Equal(("Someone/My-Z-Image", "z-image-turbo"), (drawn!.Repository, drawn.Family));
@@ -49,7 +49,7 @@ public sealed class AdditionTests : IDisposable
 
         ImageryModel added = await server.Client().Models.AddAsync(new ModelAddition { Repository = family.Repository });
 
-        Assert.Equal(("z-image", "Z-Image", family.Revision, 50), (added.Name, added.Title, added.Revision, added.UsualSteps));
+        Assert.Equal(("z-image", "Z-Image", family.Revision, 50), (added.Name, added.Title, added.Revision, added.DefaultSteps));
         Assert.Equal([(family.Repository, null), (family.Repository, family.Revision)], hub.Asked);
     }
 
@@ -65,7 +65,7 @@ public sealed class AdditionTests : IDisposable
         Assert.All(added, model => Assert.Equal("one", model.Name));
         Assert.Single(await client.Models.GetAllAsync(), model => model.IsAdded);
         Assert.Equal("flux2-klein-4b", (await client.Models.AddAsync(new ModelAddition { Repository = ServerFolder.Flux.Repository })).Name);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(client, addition with { Purpose = ModelPurpose.Editing })).Type);
+        Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(client, addition with { Purpose = ModelPurpose.Editing })).Type);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class AdditionTests : IDisposable
         await using HostedServer second = With();
         ImageryModel kept = (await second.Client().Models.FindAsync("one"))!;
 
-        Assert.Equal((ModelPurpose.Editing, 4000L, 4, true), (kept.Purpose, kept.Bytes, kept.UsualSteps, kept.IsAdded));
+        Assert.Equal((ModelPurpose.Editing, 4000L, 4, true), (kept.Purpose, kept.Bytes, kept.DefaultSteps, kept.IsAdded));
     }
 
     [Theory]
@@ -116,7 +116,7 @@ public sealed class AdditionTests : IDisposable
     {
         await using HostedServer server = With(WrittenHub.Whole("a/closed", license, madeFrom: Turbo));
 
-        Assert.Equal(RefusalTypes.License, (await RefusalOf(server.Client(), new ModelAddition { Repository = "a/closed" })).Type);
+        Assert.Equal(ErrorTypes.License, (await RefusalOf(server.Client(), new ModelAddition { Repository = "a/closed" })).Type);
     }
 
     /// <summary>The page of mlx-community/flux2-klein-9b-8bit says Apache-2.0, and the weights in it are FLUX.2 klein 9B.</summary>
@@ -126,10 +126,10 @@ public sealed class AdditionTests : IDisposable
         HubModel copy = WrittenHub.Whole("a/klein-9b-8bit", madeFrom: "black-forest-labs/FLUX.2-klein-9B");
         await using HostedServer server = With(copy, WrittenHub.Whole("black-forest-labs/FLUX.2-klein-9B", "other"));
 
-        ImageryRefusal refused = await RefusalOf(server.Client(), new ModelAddition { Repository = copy.Repository, BaseModel = "flux2-klein-4b" });
+        ImageryError refused = await RefusalOf(server.Client(), new ModelAddition { Repository = copy.Repository, BaseModel = "flux2-klein-4b" });
 
-        Assert.Equal(RefusalTypes.License, refused.Type);
-        Assert.Contains("FLUX.2-klein-9B", refused.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.License, refused.Type);
+        Assert.Contains("FLUX.2-klein-9B", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class AdditionTests : IDisposable
     {
         await using HostedServer server = With(WrittenHub.Whole("a/gated", madeFrom: Turbo) with { IsGated = true });
 
-        Assert.Equal(RefusalTypes.License, (await RefusalOf(server.Client(), new ModelAddition { Repository = "a/gated" })).Type);
+        Assert.Equal(ErrorTypes.License, (await RefusalOf(server.Client(), new ModelAddition { Repository = "a/gated" })).Type);
     }
 
     /// <summary>An adapter names the same model it was made from, and has none of its folders.</summary>
@@ -147,10 +147,10 @@ public sealed class AdditionTests : IDisposable
         HubModel adapter = WrittenHub.Whole("a/lora", madeFrom: Turbo) with { Files = [new HubFile("lora.safetensors", "b1", 1000)] };
         await using HostedServer server = With(adapter);
 
-        ImageryRefusal refused = await RefusalOf(server.Client(), new ModelAddition { Repository = "a/lora" });
+        ImageryError refused = await RefusalOf(server.Client(), new ModelAddition { Repository = "a/lora" });
 
-        Assert.Equal(RefusalTypes.Arguments, refused.Type);
-        Assert.Contains("text_encoder", refused.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Arguments, refused.Type);
+        Assert.Contains("text_encoder", refused.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Such a model has every folder it needs: seen live, it took 5.5 GB to download and mflux then ended on its first weight.</summary>
@@ -159,10 +159,10 @@ public sealed class AdditionTests : IDisposable
     {
         await using HostedServer server = With(WrittenHub.Whole("a/packed", madeFrom: Turbo) with { Tags = ["diffusers", "SDNQ"] });
 
-        ImageryRefusal refused = await RefusalOf(server.Client(), new ModelAddition { Repository = "a/packed" });
+        ImageryError refused = await RefusalOf(server.Client(), new ModelAddition { Repository = "a/packed" });
 
-        Assert.Equal(RefusalTypes.Arguments, refused.Type);
-        Assert.Contains("SDNQ", refused.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Arguments, refused.Type);
+        Assert.Contains("SDNQ", refused.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -183,8 +183,8 @@ public sealed class AdditionTests : IDisposable
         await using HostedServer server = With(WrittenHub.Whole("a/one", madeFrom: Turbo));
         ImageryClient client = server.Client();
 
-        Assert.Equal(RefusalTypes.Arguments, (await RefusalOf(client, new ModelAddition { Repository = "a/one", Purpose = ModelPurpose.Editing })).Type);
-        Assert.Equal(RefusalTypes.Arguments, (await RefusalOf(client, new ModelAddition { Repository = "a/one", Purpose = ModelPurpose.Subject })).Type);
+        Assert.Equal(ErrorTypes.Arguments, (await RefusalOf(client, new ModelAddition { Repository = "a/one", Purpose = ModelPurpose.Editing })).Type);
+        Assert.Equal(ErrorTypes.Arguments, (await RefusalOf(client, new ModelAddition { Repository = "a/one", Purpose = ModelPurpose.Subject })).Type);
     }
 
     /// <summary>The name becomes a folder of the cache and part of an address.</summary>
@@ -202,7 +202,7 @@ public sealed class AdditionTests : IDisposable
         WrittenHub hub = new();
         await using HostedServer server = With(hub);
 
-        Assert.Equal(RefusalTypes.Arguments, (await RefusalOf(server.Client(), new ModelAddition { Repository = repository })).Type);
+        Assert.Equal(ErrorTypes.Arguments, (await RefusalOf(server.Client(), new ModelAddition { Repository = repository })).Type);
         Assert.Empty(hub.Asked);
     }
 
@@ -211,11 +211,11 @@ public sealed class AdditionTests : IDisposable
     {
         await using HostedServer server = With(WrittenHub.Whole("a/one", madeFrom: Turbo));
 
-        Assert.Equal(RefusalTypes.Forbidden, (await RefusalOf(server.Client(HostedServer.KeynexKey), new ModelAddition { Repository = "a/one" })).Type);
+        Assert.Equal(ErrorTypes.Forbidden, (await RefusalOf(server.Client(HostedServer.KeynexKey), new ModelAddition { Repository = "a/one" })).Type);
     }
 
-    private static async Task<ImageryRefusal> RefusalOf(ImageryClient client, ModelAddition addition) =>
-        (await Assert.ThrowsAsync<ImageryException>(() => client.Models.AddAsync(addition))).Refusal;
+    private static async Task<ImageryError> RefusalOf(ImageryClient client, ModelAddition addition) =>
+        (await Assert.ThrowsAsync<ImageryException>(() => client.Models.AddAsync(addition))).Error;
 
     private HostedServer With(params HubModel[] models) => With(new WrittenHub(models));
 

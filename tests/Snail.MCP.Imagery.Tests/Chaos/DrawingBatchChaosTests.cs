@@ -139,11 +139,11 @@ public sealed class DrawingBatchChaosTests : IDisposable
             {
                 Id = Guid.CreateVersion7(),
                 State = DrawingState.Drawn,
-                Ahead = 0,
+                QueuedAhead = 0,
                 Model = "flux2-klein-4b",
                 Steps = 4,
                 Urgency = request.Urgency,
-                AskedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
                 Pictures = [.. request.Seeds.Select((seed, index) => new DrawnPicture(index + 1, seed, request.Width!.Value, request.Height!.Value, 3))]
             };
 

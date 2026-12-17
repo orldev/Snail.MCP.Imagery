@@ -175,10 +175,10 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore
         _database.Read("SELECT model, client, asked_at, failure FROM installations ORDER BY asked_at, model", InstallationOf);
 
     /// <inheritdoc/>
-    public void FailInstallation(string model, ImageryRefusal failure) => _database.Change(
+    public void FailInstallation(string model, ImageryError failure) => _database.Change(
         "UPDATE installations SET failure = $failure WHERE model = $model",
         ("$model", model),
-        ("$failure", JsonSerializer.Serialize(failure, ServerJson.Default.ImageryRefusal)));
+        ("$failure", JsonSerializer.Serialize(failure, ServerJson.Default.ImageryError)));
 
     /// <inheritdoc/>
     public void RemoveInstallation(string model) => _database.Change("DELETE FROM installations WHERE model = $model", ("$model", model));
@@ -201,7 +201,7 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore
         row.GetString(0),
         row.GetString(1),
         DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(2)),
-        row.IsDBNull(3) ? null : JsonSerializer.Deserialize(row.GetString(3), ServerJson.Default.ImageryRefusal));
+        row.IsDBNull(3) ? null : JsonSerializer.Deserialize(row.GetString(3), ServerJson.Default.ImageryError));
 
     private static DateTimeOffset? TimeOf(SqliteDataReader row, int column) =>
         row.IsDBNull(column) ? null : DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(column));

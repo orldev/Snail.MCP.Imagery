@@ -162,6 +162,21 @@ public sealed class SearchContractTests(ImageryServerProgram imagery)
         Assert.Equal("arguments", refused.Type());
     }
 
+    /// <summary>Up to 100,000 characters the server refuses, and past them the client library does before sending: the caller sees one kind of answer.</summary>
+    [Theory]
+    [InlineData(EmbeddingLimits.MaxTextLength + 1)]
+    [InlineData(100_001)]
+    public async Task Embed_OfATextTooLong_IsRefusedWhoeverNoticesIt(int length)
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        Dictionary<string, object?> asked = new() { ["file"] = Path.Combine(imagery.Pictures, "never.json"), ["texts"] = new[] { new string('x', length) } };
+
+        CallToolResult refused = await client.CallToolAsync("imagery_embed", asked);
+
+        Assert.Equal("arguments", refused.Type());
+        Assert.Contains($"{length}", refused.Text(), StringComparison.Ordinal);
+    }
+
     private async Task<(int Compared, int Sent)> CountsAsync(string folder)
     {
         await using McpClient client = await imagery.ConnectedAsync();

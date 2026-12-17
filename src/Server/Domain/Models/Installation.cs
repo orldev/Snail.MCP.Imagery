@@ -7,4 +7,4 @@ namespace Snail.Imagery.Server.Domain.Models;
 /// <param name="Client">Who asked.</param>
 /// <param name="AskedAt">When.</param>
 /// <param name="Failure">Why it ended without the weights; null while it waits or goes on.</param>
-internal sealed record Installation(string Model, string Client, DateTimeOffset AskedAt, ImageryRefusal? Failure = null);
+internal sealed record Installation(string Model, string Client, DateTimeOffset AskedAt, ImageryError? Failure = null);

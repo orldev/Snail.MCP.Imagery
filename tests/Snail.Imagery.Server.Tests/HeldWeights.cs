@@ -22,7 +22,7 @@ internal sealed class HeldWeights(ServerFolder folder, bool isHolding = false) :
     public ConcurrentQueue<string> Deleted { get; } = [];
 
     /// <summary>Why downloads fail; they do not when null.</summary>
-    public ImageryRefusal? Failure { get; set; }
+    public ImageryError? Failure { get; set; }
 
     /// <summary>How much arrives; all of it when null.</summary>
     public long? Bytes { get; set; }
@@ -34,7 +34,7 @@ internal sealed class HeldWeights(ServerFolder folder, bool isHolding = false) :
 
     public void LetRemovalGo() => _removals.Release();
 
-    public async Task<ImageryRefusal?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
+    public async Task<ImageryError?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
     {
         Begun.Enqueue(model.Name);
 
@@ -56,7 +56,7 @@ internal sealed class HeldWeights(ServerFolder folder, bool isHolding = false) :
         return Failure;
     }
 
-    public async Task<ImageryRefusal?> RemoveAsync(KnownModel model, CancellationToken cancellationToken)
+    public async Task<ImageryError?> RemoveAsync(KnownModel model, CancellationToken cancellationToken)
     {
         if (IsHoldingRemovals)
             await _removals.WaitAsync(cancellationToken);

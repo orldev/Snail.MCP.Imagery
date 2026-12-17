@@ -69,7 +69,7 @@ public sealed class EmbeddingFlowTests : IDisposable
         await server.Client().Drawings.StartEditingAsync(Guid.CreateVersion7(), [Picture()], new DrawingRequest { Prompt = "a car" });
         await Eventually.TrueAsync(() => !drawing.Begun.IsEmpty);
 
-        await IsRefusedAsync(server, Form(1), HttpStatusCode.ServiceUnavailable, RefusalTypes.Busy);
+        await IsRefusedAsync(server, Form(1), HttpStatusCode.ServiceUnavailable, ErrorTypes.Busy);
     }
 
     /// <summary>A batch that hangs would keep every drawing from photos waiting.</summary>
@@ -79,7 +79,7 @@ public sealed class EmbeddingFlowTests : IDisposable
         HeldEmbeddingEngine embedding = new(isHolding: true);
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = embedding, Time = new HurriedTime() };
 
-        await IsRefusedAsync(server, Form(1), HttpStatusCode.InternalServerError, RefusalTypes.Timeout);
+        await IsRefusedAsync(server, Form(1), HttpStatusCode.InternalServerError, ErrorTypes.Timeout);
 
         DrawingReport edited = await server.Client().Drawings.EditAsync([Picture()], new DrawingRequest { Prompt = "a car" });
         Assert.Single(embedding.Stopped);
@@ -104,12 +104,12 @@ public sealed class EmbeddingFlowTests : IDisposable
     [Fact]
     public async Task Embed_WhenTheProgramFails_SaysWhy()
     {
-        HeldEmbeddingEngine embedding = new() { Instead = new EmbeddingResult([], new ImageryRefusal("It broke.", null, RefusalTypes.Engine)) };
+        HeldEmbeddingEngine embedding = new() { Instead = new EmbeddingResult([], new ImageryError("It broke.", null, ErrorTypes.Engine)) };
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = embedding };
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Embeddings.EmbedAsync([Picture()]));
 
-        Assert.Equal(RefusalTypes.Engine, refused.Refusal.Type);
+        Assert.Equal(ErrorTypes.Engine, refused.Error.Type);
         Assert.Null((await server.Client().Models.FindAsync("siglip2-base-224"))!.LastUsedAt);
     }
 
@@ -122,7 +122,7 @@ public sealed class EmbeddingFlowTests : IDisposable
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
 
-        await IsRefusedAsync(server, Form(1, request), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(server, Form(1, request), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Theory]
@@ -132,7 +132,7 @@ public sealed class EmbeddingFlowTests : IDisposable
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
 
-        await IsRefusedAsync(server, Form(count), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(server, Form(count), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class EmbeddingFlowTests : IDisposable
         _folder.RemoveModel(ServerFolder.SigLip);
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
 
-        JsonNode refusal = await IsRefusedAsync(server, Form(1), HttpStatusCode.Conflict, RefusalTypes.NotInstalled);
+        JsonNode refusal = await IsRefusedAsync(server, Form(1), HttpStatusCode.Conflict, ErrorTypes.NotInstalled);
 
         Assert.Contains("'siglip2-base-224'", refusal["error"]!.GetValue<string>(), StringComparison.Ordinal);
     }
@@ -199,7 +199,7 @@ public sealed class EmbeddingFlowTests : IDisposable
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
 
-        await IsRefusedAsync(server, new StringContent(body), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        await IsRefusedAsync(server, new StringContent(body), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
     }
 
     [Theory]
@@ -210,7 +210,7 @@ public sealed class EmbeddingFlowTests : IDisposable
         await using HostedServer server = new(_folder, new HeldDrawingEngine()) { EmbeddingEngine = new HeldEmbeddingEngine() };
         string texts = string.Join(',', Enumerable.Repeat($"\"{new string('a', length)}\"", count));
 
-        JsonNode refusal = await IsRefusedAsync(server, new StringContent($$"""{"texts":[{{texts}}]}"""), HttpStatusCode.BadRequest, RefusalTypes.Arguments);
+        JsonNode refusal = await IsRefusedAsync(server, new StringContent($$"""{"texts":[{{texts}}]}"""), HttpStatusCode.BadRequest, ErrorTypes.Arguments);
 
         Assert.Contains(expected, refusal["error"]!.GetValue<string>(), StringComparison.Ordinal);
     }

@@ -34,7 +34,7 @@ public sealed class ModelTests : IDisposable
 
         Assert.Equal(known, models.Select(model => (model.Name, model.Purpose, model.IsInstalled, model.IsDefault)));
         Assert.All(models, model => Assert.True(model.Bytes > 100_000_000 && model.Installation is null && model.LastUsedAt is null));
-        Assert.All(models, model => Assert.Equal(model.Purpose is ModelPurpose.Drawing or ModelPurpose.Editing, model.UsualSteps is not null));
+        Assert.All(models, model => Assert.Equal(model.Purpose is ModelPurpose.Drawing or ModelPurpose.Editing, model.DefaultSteps is not null));
     }
 
     /// <summary>The catalog and the programs of mflux are kept apart: a model added to one alone would fail when it is drawn with.</summary>

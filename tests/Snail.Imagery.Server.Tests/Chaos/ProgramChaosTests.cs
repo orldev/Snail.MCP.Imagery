@@ -61,7 +61,7 @@ public sealed class ProgramChaosTests : IDisposable
         byte[] scene = await File.ReadAllBytesAsync(_folder.WriteScene("scene.png", 400, 300, new SkiaSharp.SKRectI(50, 50, 150, 150)));
         using HostedServer server = new(_folder, new HeldDrawingEngine());
 
-        CutoutReport report = await server.Client().Cutouts.CutOutAsync(scene, new CutoutRequest { Boxes = [new PictureBox(0.5, 0.2, 0.5 + 1e-12, 0.2 + 1e-12)] });
+        CutoutReport report = await server.Client().Cutouts.CutOutAsync(scene, new CutoutRequest { Boxes = [new Box(0.5, 0.2, 0.5 + 1e-12, 0.2 + 1e-12)] });
 
         Assert.Null(report.Failure);
         Assert.Empty(report.Silhouettes);

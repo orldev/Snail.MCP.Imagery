@@ -14,7 +14,7 @@ namespace Snail.Imagery.Server.Adapters.Http;
 /// <param name="type">How that is written.</param>
 /// <param name="missing">The refusal for an id that names no such work.</param>
 /// <param name="fileless">The refusal for a file the work does not have.</param>
-internal sealed class WorkAnswers<TTask, TReport>(Func<QueuedWork, TReport> reportOf, JsonTypeInfo<TReport> type, ImageryRefusal missing, ImageryRefusal fileless)
+internal sealed class WorkAnswers<TTask, TReport>(Func<QueuedWork, TReport> reportOf, JsonTypeInfo<TReport> type, ImageryError missing, ImageryError fileless)
     where TTask : WorkTask
 {
     /// <summary>The answer to a request for work: 202 for new work, 200 for work asked for before.</summary>

@@ -51,7 +51,7 @@ public sealed class CuttingTests : IDisposable
 
         Assert.Null(report.Failure);
         Assert.Equal([1, 3], report.Silhouettes.Select(silhouette => silhouette.Number));
-        Assert.All(report.Silhouettes, silhouette => Assert.Equal(0.9, silhouette.Sureness!.Value, 0.001));
+        Assert.All(report.Silhouettes, silhouette => Assert.Equal(0.9, silhouette.Confidence!.Value, 0.001));
         Assert.Equal((255, 0), (right.GetPixel(750, 300).Red, right.GetPixel(200, 200).Red));
         Assert.Equal((255, 0), (left.GetPixel(200, 200).Red, left.GetPixel(750, 300).Red));
     }
@@ -78,7 +78,7 @@ public sealed class CuttingTests : IDisposable
         CutoutReport report = await server.Client().Cutouts.CutOutAsync(whole.AsMemory(0, whole.Length / 2), new CutoutRequest { Model = ServerFolder.BiRefNet.Name });
 
         Assert.Equal(CutoutState.Failed, report.State);
-        Assert.Contains("damaged", report.Failure!.Error, StringComparison.Ordinal);
+        Assert.Contains("damaged", report.Failure!.Message, StringComparison.Ordinal);
     }
 
     private byte[] Scene(params SKRectI[] things) => File.ReadAllBytes(_folder.WriteScene("scene.png", 1000, 500, things));

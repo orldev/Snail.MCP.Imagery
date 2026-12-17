@@ -68,9 +68,9 @@ public sealed class EditingFlowTests : IDisposable
         DrawingReport again = await client.Drawings.StartEditingAsync(id, [first, second], Request);
 
         Assert.Equal(id, again.Id);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [second, first], Request))).Type);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [first], Request))).Type);
-        Assert.Equal(RefusalTypes.Conflict, (await RefusalOf(() => client.Drawings.StartAsync(id, Request))).Type);
+        Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [second, first], Request))).Type);
+        Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(() => client.Drawings.StartEditingAsync(id, [first], Request))).Type);
+        Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(() => client.Drawings.StartAsync(id, Request))).Type);
         await Eventually.TrueAsync(() => engine.Begun.Count == 1);
     }
 
@@ -147,7 +147,7 @@ public sealed class EditingFlowTests : IDisposable
 
         DrawingReport report = await server.Client().Drawings.EditAsync([Photo(64, 64)], Request);
 
-        Assert.Equal(RefusalTypes.Timeout, report.Failure!.Type);
+        Assert.Equal(ErrorTypes.Timeout, report.Failure!.Type);
     }
 
     [Fact]
@@ -156,10 +156,10 @@ public sealed class EditingFlowTests : IDisposable
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
-        ImageryRefusal photos = await RefusalOf(() => client.Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
-        ImageryRefusal words = await RefusalOf(() => client.Drawings.StartAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
+        ImageryError photos = await RefusalOf(() => client.Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
+        ImageryError words = await RefusalOf(() => client.Drawings.StartAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
 
-        Assert.Equal((RefusalTypes.Arguments, RefusalTypes.Arguments), (photos.Type, words.Type));
+        Assert.Equal((ErrorTypes.Arguments, ErrorTypes.Arguments), (photos.Type, words.Type));
         Assert.Contains("qwen-image-edit-2511", photos.Hint, StringComparison.Ordinal);
         Assert.DoesNotContain("qwen-image-edit-2511", words.Hint, StringComparison.Ordinal);
     }
@@ -169,10 +169,10 @@ public sealed class EditingFlowTests : IDisposable
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
 
-        ImageryRefusal refusal = await RefusalOf(() => server.Client().Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64), "<html>"u8.ToArray()], Request));
+        ImageryError refusal = await RefusalOf(() => server.Client().Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64), "<html>"u8.ToArray()], Request));
 
-        Assert.Equal(RefusalTypes.Arguments, refusal.Type);
-        Assert.Contains("Photo 2", refusal.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Arguments, refusal.Type);
+        Assert.Contains("Photo 2", refusal.Message, StringComparison.Ordinal);
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
     }
 
@@ -196,11 +196,11 @@ public sealed class EditingFlowTests : IDisposable
         using HttpResponseMessage response = await http.PutAsync($"/drawings/{Guid.NewGuid()}", body);
         JsonNode refusal = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
 
-        Assert.Equal((HttpStatusCode.BadRequest, RefusalTypes.Arguments), (response.StatusCode, refusal["type"]!.GetValue<string>()));
+        Assert.Equal((HttpStatusCode.BadRequest, ErrorTypes.Arguments), (response.StatusCode, refusal["type"]!.GetValue<string>()));
         Assert.Contains("'photo'", refusal["hint"]!.GetValue<string>(), StringComparison.Ordinal);
     }
 
-    private static async Task<ImageryRefusal> RefusalOf(Func<Task> ask) => (await Assert.ThrowsAsync<ImageryException>(ask)).Refusal;
+    private static async Task<ImageryError> RefusalOf(Func<Task> ask) => (await Assert.ThrowsAsync<ImageryException>(ask)).Error;
 
     /// <summary>A photo that is dark all over: what is white on its sheet is not of the photo.</summary>
     private byte[] Photo(int width, int height) => File.ReadAllBytes(_folder.WriteScene("photo.png", width, height, new SKRectI(0, 0, width, height)));

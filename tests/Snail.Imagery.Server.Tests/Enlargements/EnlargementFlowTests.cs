@@ -73,7 +73,7 @@ public sealed class EnlargementFlowTests : IDisposable
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Enlargements.StartAsync(id, _picture, new EnlargementRequest { Scale = 4 }));
 
         Assert.Equal(EnlargementState.Enlarged, again.State);
-        Assert.Equal((HttpStatusCode.Conflict, RefusalTypes.Conflict), (refused.StatusCode, refused.Refusal.Type));
+        Assert.Equal((HttpStatusCode.Conflict, ErrorTypes.Conflict), (refused.StatusCode, refused.Error.Type));
         Assert.Single(enlarger.Begun);
         Assert.Empty(FilesIn("arrivals"));
     }
@@ -132,12 +132,12 @@ public sealed class EnlargementFlowTests : IDisposable
     [Fact]
     public async Task Enlarge_WhenTheModelFails_AnswersWithTheReason()
     {
-        HeldEnlargementEngine enlarger = new() { Instead = new EnlargementResult(null, new ImageryRefusal("out of memory", null, RefusalTypes.Engine)) };
+        HeldEnlargementEngine enlarger = new() { Instead = new EnlargementResult(null, new ImageryError("out of memory", null, ErrorTypes.Engine)) };
         await using HostedServer server = ServerWith(enlarger);
 
         EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
 
-        Assert.Equal((EnlargementState.Failed, "out of memory"), (report.State, report.Failure!.Error));
+        Assert.Equal((EnlargementState.Failed, "out of memory"), (report.State, report.Failure!.Message));
         Assert.Null(await server.Client().Enlargements.ReadPictureAsync(report.Id));
         Assert.Empty(FilesIn("sources"));
     }
@@ -150,7 +150,7 @@ public sealed class EnlargementFlowTests : IDisposable
 
         EnlargementReport report = await server.Client().Enlargements.EnlargeAsync(_picture);
 
-        Assert.Equal(RefusalTypes.Engine, report.Failure!.Type);
+        Assert.Equal(ErrorTypes.Engine, report.Failure!.Type);
     }
 
     [Fact]

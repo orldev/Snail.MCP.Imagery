@@ -14,7 +14,7 @@ internal static class CutoutRules
 
     /// <summary>Why <paramref name="request"/> cannot be met as it is written; null when it can.</summary>
     /// <remarks>Null is checked although the types say there is none: the generated JSON lets an explicit null through a set property and into a list.</remarks>
-    public static ImageryRefusal? ProblemOf(CutoutRequest request)
+    public static ImageryError? ProblemOf(CutoutRequest request)
     {
         if (request.Boxes is null || request.Boxes.Any(box => box is null))
             return Refusals.Arguments("boxes holds null.", "Send a list of boxes, or leave it out for the subject of the picture.");
@@ -37,6 +37,6 @@ internal static class CutoutRules
             : null;
     }
 
-    private static bool IsInside(PictureBox box) =>
+    private static bool IsInside(Box box) =>
         box is { Left: >= 0, Top: >= 0, Right: <= 1, Bottom: <= 1 } && box.Left < box.Right && box.Top < box.Bottom;
 }

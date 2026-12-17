@@ -15,7 +15,7 @@ public sealed class HuggingFaceHubTests : IDisposable
     [Fact]
     public async Task Download_AsksForTheFoldersOfOneRevision()
     {
-        ImageryRefusal? failure = await Hub("""echo "$@" > "$HF_HUB_CACHE/told" """).DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
+        ImageryError? failure = await Hub("""echo "$@" > "$HF_HUB_CACHE/told" """).DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
 
         Assert.Null(failure);
         Assert.Equal(
@@ -44,7 +44,7 @@ public sealed class HuggingFaceHubTests : IDisposable
         _folder.InstallModel(ServerFolder.Qwen);
         _folder.InstallAdapter(ServerFolder.Qwen, 1);
 
-        ImageryRefusal? failure = await Hub("""rm -r "$HF_HUB_CACHE/models--$(echo "${3#model/}" | sed 's,/,--,')" """).RemoveAsync(ServerFolder.Qwen, CancellationToken.None);
+        ImageryError? failure = await Hub("""rm -r "$HF_HUB_CACHE/models--$(echo "${3#model/}" | sed 's,/,--,')" """).RemoveAsync(ServerFolder.Qwen, CancellationToken.None);
 
         Assert.Null(failure);
         Assert.Empty(Directory.GetDirectories(_folder.Models, "models--*Qwen-Image-Edit*"));
@@ -53,27 +53,27 @@ public sealed class HuggingFaceHubTests : IDisposable
     [Fact]
     public async Task Download_WhenHfFails_GivesItsLastWords()
     {
-        ImageryRefusal? failure = await Hub("echo 'Error: no route to host' >&2; exit 1").DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
+        ImageryError? failure = await Hub("echo 'Error: no route to host' >&2; exit 1").DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
 
-        Assert.Equal(RefusalTypes.Engine, failure!.Type);
-        Assert.Contains("no route to host", failure.Error, StringComparison.Ordinal);
+        Assert.Equal(ErrorTypes.Engine, failure!.Type);
+        Assert.Contains("no route to host", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Download_WithoutHf_SaysWhereItWasLookedFor()
     {
-        ImageryRefusal? failure = await Hub().DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
+        ImageryError? failure = await Hub().DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
 
-        Assert.Contains(_folder.Programs, failure!.Error, StringComparison.Ordinal);
+        Assert.Contains(_folder.Programs, failure!.Message, StringComparison.Ordinal);
     }
 
     /// <summary>hf ends well when it finds nothing to remove, so the cache is asked and not its exit code.</summary>
     [Fact]
     public async Task Remove_ThatLeavesTheFiles_Fails()
     {
-        ImageryRefusal? failure = await Hub("exit 0").RemoveAsync(ServerFolder.Flux, CancellationToken.None);
+        ImageryError? failure = await Hub("exit 0").RemoveAsync(ServerFolder.Flux, CancellationToken.None);
 
-        Assert.Contains("still in the cache", failure!.Error, StringComparison.Ordinal);
+        Assert.Contains("still in the cache", failure!.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(_folder.WeightsOf(ServerFolder.Flux)));
     }
 
@@ -81,9 +81,9 @@ public sealed class HuggingFaceHubTests : IDisposable
     [Fact]
     public async Task Remove_WhenHfHangs_GivesUp()
     {
-        ImageryRefusal? failure = await Hub("sleep 600", new HurriedTime()).RemoveAsync(ServerFolder.Flux, CancellationToken.None);
+        ImageryError? failure = await Hub("sleep 600", new HurriedTime()).RemoveAsync(ServerFolder.Flux, CancellationToken.None);
 
-        Assert.Equal(RefusalTypes.Timeout, failure!.Type);
+        Assert.Equal(ErrorTypes.Timeout, failure!.Type);
     }
 
     /// <summary>What a download stopped in its first seconds leaves, which hf does not see.</summary>
@@ -93,7 +93,7 @@ public sealed class HuggingFaceHubTests : IDisposable
         string folder = _folder.FolderOf(ServerFolder.ZImage);
         Directory.CreateDirectory(Path.Combine(folder, "trees"));
 
-        ImageryRefusal? failure = await Hub("exit 0").RemoveAsync(ServerFolder.ZImage, CancellationToken.None);
+        ImageryError? failure = await Hub("exit 0").RemoveAsync(ServerFolder.ZImage, CancellationToken.None);
 
         Assert.Null(failure);
         Assert.False(Directory.Exists(folder));

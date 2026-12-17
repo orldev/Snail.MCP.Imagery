@@ -43,7 +43,7 @@ public sealed class UrgentWorkTests : IDisposable
         engine.LetGo(2);
         await DoneAsync(server, 2);
 
-        Assert.Equal((DrawingState.Waiting, 1), (waiting.State, waiting.Ahead));
+        Assert.Equal((DrawingState.Waiting, 1), (waiting.State, waiting.QueuedAhead));
         Assert.Equal(["edit"], engine.Stopped);
         Assert.Equal(["edit", "cut", "edit"], engine.Begun);
         Assert.Equal(DrawingState.Drawn, (await client.Drawings.FindAsync(edit))!.State);

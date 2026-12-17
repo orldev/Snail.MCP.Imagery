@@ -20,7 +20,7 @@ internal interface IModelUsageStore
     IReadOnlyList<Installation> Installations();
 
     /// <summary>Writes down why an installation ended without the weights.</summary>
-    void FailInstallation(string model, ImageryRefusal failure);
+    void FailInstallation(string model, ImageryError failure);
 
     /// <summary>Forgets an installation: it is over, or nobody wants it.</summary>
     void RemoveInstallation(string model);

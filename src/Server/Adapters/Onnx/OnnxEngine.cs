@@ -33,7 +33,7 @@ internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
         File.Delete(told);
 
         if (end.ExitCode != 0)
-            return new CutoutResult([], new ImageryRefusal($"Cutting ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
+            return new CutoutResult([], new ImageryError($"Cutting ended with the exit code {end.ExitCode}: {end.LastWords}", null, ErrorTypes.Engine));
 
         await using FileStream said = File.OpenRead(CutoutProgram.SilhouettesIn(folder));
         IReadOnlyList<Silhouette> silhouettes = (await JsonSerializer.DeserializeAsync(said, ServerJson.Default.IReadOnlyListSilhouette, cancellationToken))!;
@@ -59,7 +59,7 @@ internal sealed class OnnxEngine : ICutoutEngine, IEmbeddingEngine
             ProgramEnd end = await RunAsync(command, folder.FullName, cancellationToken);
 
             if (end.ExitCode != 0)
-                return new EmbeddingResult([], new ImageryRefusal($"Making the vectors ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine));
+                return new EmbeddingResult([], new ImageryError($"Making the vectors ended with the exit code {end.ExitCode}: {end.LastWords}", null, ErrorTypes.Engine));
 
             await using FileStream said = File.OpenRead(EmbeddingProgram.EmbeddingsIn(folder.FullName));
             IReadOnlyList<Embedding> embeddings = (await JsonSerializer.DeserializeAsync(said, ServerJson.Default.IReadOnlyListEmbedding, cancellationToken))!;

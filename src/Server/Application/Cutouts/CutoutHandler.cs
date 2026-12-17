@@ -19,7 +19,7 @@ internal sealed class CutoutHandler(ICutoutEngine engine, IPictureFolders pictur
     protected override async Task<WorkResult> DoAsync(Guid id, CutoutTask task, KnownModel model, CancellationToken cancellationToken)
     {
         if (pictures.FindSources(id) is not [string source, ..])
-            return WorkResult.Failed(new ImageryRefusal("The picture of this cutout is no longer on the server.", "Ask again with the picture.", RefusalTypes.NotFound));
+            return WorkResult.Failed(new ImageryError("The picture of this cutout is no longer on the server.", "Ask again with the picture.", ErrorTypes.NotFound));
 
         CutoutInstructions told = new(source, model.Purpose, storage.FilesOf(model), task.Request.Boxes);
         CutoutResult pieces = await engine.CutAsync(told, pictures.Fresh(id), cancellationToken);

@@ -93,7 +93,7 @@ public sealed class CutoutJobs(ILocalFiles files, IWorkHistory history, IImagery
             return Unsaved(written);
 
         int? box = parameters.Boxes.Count > 0 ? silhouette.Number : null;
-        saved.Add(new SavedCutout(place, null, box, silhouette.Coverage, silhouette.Sureness));
+        saved.Add(new SavedCutout(place, null, box, silhouette.Coverage, silhouette.Confidence));
         previews.Add(preview);
         history.AddFile(cutout, WorkFile.Of(silhouette.Number, place, thing));
 
@@ -133,7 +133,7 @@ public sealed class CutoutJobs(ILocalFiles files, IWorkHistory history, IImagery
 
     private static JobProgress? StageOf(CutoutReport report) => report.State switch
     {
-        CutoutState.Waiting => WorkStages.Waiting(report.Ahead),
+        CutoutState.Waiting => WorkStages.Waiting(report.QueuedAhead),
         CutoutState.Cutting => WorkStages.Doing("cutting"),
         _ => null
     };

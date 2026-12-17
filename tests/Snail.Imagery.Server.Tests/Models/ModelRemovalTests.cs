@@ -51,8 +51,8 @@ public sealed class ModelRemovalTests : IDisposable
 
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => server.Client().Models.TryRemoveAsync(Usual));
 
-        Assert.Equal(RefusalTypes.InUse, refused.Refusal.Type);
-        Assert.All(["Cookbook", "keynex", "names no model"], user => Assert.Contains(user, refused.Refusal.Error, StringComparison.Ordinal));
+        Assert.Equal(ErrorTypes.InUse, refused.Error.Type);
+        Assert.All(["Cookbook", "keynex", "names no model"], user => Assert.Contains(user, refused.Error.Message, StringComparison.Ordinal));
         Assert.Empty(weights.Deleted);
         Assert.True((await server.Client().Models.FindAsync(Usual))!.IsInstalled);
     }
@@ -66,7 +66,7 @@ public sealed class ModelRemovalTests : IDisposable
         Assert.True(await client.Models.TryRemoveAsync(Usual, evenIfUsed: true));
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" }));
 
-        Assert.Equal(RefusalTypes.NotInstalled, refused.Refusal.Type);
+        Assert.Equal(ErrorTypes.NotInstalled, refused.Error.Type);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class ModelRemovalTests : IDisposable
         ImageryException refused = await Assert.ThrowsAsync<ImageryException>(() => client.Models.TryRemoveAsync(Usual, evenIfUsed: true));
         engine.LetGo();
 
-        Assert.Equal(RefusalTypes.InUse, refused.Refusal.Type);
+        Assert.Equal(ErrorTypes.InUse, refused.Error.Type);
         Assert.True((await client.Models.FindAsync(Usual))!.IsInstalled);
     }
 
@@ -100,7 +100,7 @@ public sealed class ModelRemovalTests : IDisposable
         weights.LetRemovalGo();
 
         Assert.True(await removal);
-        Assert.Equal((RefusalTypes.NotInstalled, RefusalTypes.Conflict), (drawing.Refusal.Type, install.Refusal.Type));
+        Assert.Equal((ErrorTypes.NotInstalled, ErrorTypes.Conflict), (drawing.Error.Type, install.Error.Type));
         Assert.True((await client.Models.InstallAsync(Usual)).IsInstalled);
     }
 
@@ -116,7 +116,7 @@ public sealed class ModelRemovalTests : IDisposable
         Assert.True(await client.Models.TryRemoveAsync(Other));
         ImageryException stopped = await Assert.ThrowsAsync<ImageryException>(() => installing);
 
-        Assert.Equal(RefusalTypes.NotFound, stopped.Refusal.Type);
+        Assert.Equal(ErrorTypes.NotFound, stopped.Error.Type);
         Assert.Equal([Other], weights.Stopped);
         Assert.Null((await client.Models.FindAsync(Other))!.Installation);
     }

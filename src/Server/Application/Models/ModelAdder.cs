@@ -21,7 +21,7 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
         if (catalog.FindByRepository(addition.Repository) is { } listed)
             return Listed(listed, addition.Purpose);
 
-        (HubModel? found, ImageryRefusal? silent) = await hub.FindAsync(addition.Repository, null, cancellationToken);
+        (HubModel? found, ImageryError? silent) = await hub.FindAsync(addition.Repository, null, cancellationToken);
 
         if (found is null)
             return Refused(silent!);
@@ -29,12 +29,12 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
         if (ProblemOfLicense(found) is { } closed)
             return Refused(closed);
 
-        (ModelFamily? family, ImageryRefusal? foreign) = await FamilyOfAsync(addition, found, cancellationToken);
+        (ModelFamily? family, ImageryError? foreign) = await FamilyOfAsync(addition, found, cancellationToken);
 
         if (family is null)
             return Refused(foreign!);
 
-        (HubModel? held, ImageryRefusal? lost) = await HeldAsync(found, family, cancellationToken);
+        (HubModel? held, ImageryError? lost) = await HeldAsync(found, family, cancellationToken);
 
         if (held is null)
             return Refused(lost!);
@@ -56,7 +56,7 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
             : Listed(catalog.FindByRepository(model.Repository) ?? catalog.Find(model.Name)!, addition.Purpose);
     }
 
-    private static ImageryRefusal? ProblemOf(ModelAddition addition)
+    private static ImageryError? ProblemOf(ModelAddition addition)
     {
         if (!RepositoryName().IsMatch(addition.Repository))
             return Refusals.Arguments($"repository is '{addition.Repository}'.", "It is owner/name, as in the address of the model on huggingface.co.");
@@ -69,9 +69,9 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
     private static AddResult Listed(KnownModel model, ModelPurpose? purpose) =>
         purpose is null || purpose == model.Purpose
             ? new AddResult(model)
-            : Refused(new ImageryRefusal($"'{model.Repository}' is on the list as '{model.Name}' for another purpose.", "One repository stands there once.", RefusalTypes.Conflict));
+            : Refused(new ImageryError($"'{model.Repository}' is on the list as '{model.Name}' for another purpose.", "One repository stands there once.", ErrorTypes.Conflict));
 
-    private static ImageryRefusal? ProblemOfLicense(HubModel model)
+    private static ImageryError? ProblemOfLicense(HubModel model)
     {
         if (OpenLicenses.IdentifierOf(model.License) is null)
             return Closed($"The license of '{model.Repository}' is '{model.License ?? "not named"}', and it is not known to allow products.");
@@ -86,14 +86,14 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
     /// What a model was made from is asked for its license too: a copy of FLUX.2 klein 9B calls itself Apache-2.0 on its page, and the
     /// weights in it may not be used in products.
     /// </remarks>
-    private async Task<(ModelFamily? Family, ImageryRefusal? Refusal)> FamilyOfAsync(ModelAddition addition, HubModel model, CancellationToken cancellationToken)
+    private async Task<(ModelFamily? Family, ImageryError? Refusal)> FamilyOfAsync(ModelAddition addition, HubModel model, CancellationToken cancellationToken)
     {
         if (ModelFamilies.Find(model.Repository) is { } itself)
             return (itself, null);
 
         foreach (string origin in model.BaseModels.Where(origin => ModelFamilies.Find(origin) is null))
         {
-            (HubModel? found, ImageryRefusal? silent) = RepositoryName().IsMatch(origin)
+            (HubModel? found, ImageryError? silent) = RepositoryName().IsMatch(origin)
                 ? await hub.FindAsync(origin, null, cancellationToken)
                 : (null, Closed($"'{model.Repository}' was made from '{origin}', whose license cannot be looked up."));
 
@@ -101,7 +101,7 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
                 return (null, silent);
 
             if (ProblemOfLicense(found) is { } closed)
-                return (null, closed with { Error = $"'{model.Repository}' was made from another model. {closed.Error}" });
+                return (null, closed with { Message = $"'{model.Repository}' was made from another model. {closed.Message}" });
         }
 
         if (addition.BaseModel is { } named)
@@ -115,14 +115,14 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
     }
 
     /// <summary>The model at the revision mflux holds it to, which is the newest one for all but the families themselves.</summary>
-    private async Task<(HubModel? Model, ImageryRefusal? Refusal)> HeldAsync(HubModel newest, ModelFamily family, CancellationToken cancellationToken)
+    private async Task<(HubModel? Model, ImageryError? Refusal)> HeldAsync(HubModel newest, ModelFamily family, CancellationToken cancellationToken)
     {
         bool isAsItShouldBe = !string.Equals(newest.Repository, family.Repository, StringComparison.Ordinal) || string.Equals(newest.Revision, family.Revision, StringComparison.Ordinal);
 
         return isAsItShouldBe ? (newest, null) : await hub.FindAsync(family.Repository, family.Revision, cancellationToken);
     }
 
-    private static ImageryRefusal? ProblemOfUse(ModelAddition addition, HubModel model, ModelFamily family)
+    private static ImageryError? ProblemOfUse(ModelAddition addition, HubModel model, ModelFamily family)
     {
         if (addition.Purpose is { } purpose && !family.Purposes.Contains(purpose))
             return Refusals.Arguments(
@@ -166,10 +166,10 @@ internal sealed partial class ModelAdder(ModelCatalog catalog, IModelHub hub)
         return isTaken ? whole.Replace('/', '-') : name;
     }
 
-    private static AddResult Refused(ImageryRefusal refusal) => new(null, Refusal: refusal);
+    private static AddResult Refused(ImageryError refusal) => new(null, Refusal: refusal);
 
-    private static ImageryRefusal Closed(string error) =>
-        new(error, $"The server takes models under these licenses, open to everybody: {OpenLicenses.Names}.", RefusalTypes.License);
+    private static ImageryError Closed(string error) =>
+        new(error, $"The server takes models under these licenses, open to everybody: {OpenLicenses.Names}.", ErrorTypes.License);
 
     [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\z", RegexOptions.CultureInvariant)]
     private static partial Regex RepositoryName();

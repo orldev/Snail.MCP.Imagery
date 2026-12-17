@@ -62,7 +62,7 @@ internal static class BoxNetworks
     private static readonly string[] Outputs = ["masks", "iou_predictions"];
 
     /// <summary>The things in <paramref name="boxes"/> of <paramref name="picture"/>, numbered as the boxes; a box with nothing in it has none.</summary>
-    public static IEnumerable<DetectedObject> Find(string looking, string outlining, SKBitmap picture, IReadOnlyList<PictureBox> boxes)
+    public static IEnumerable<DetectedObject> Find(string looking, string outlining, SKBitmap picture, IReadOnlyList<Box> boxes)
     {
         List<SKRect> places = [.. boxes.Select(box => PlaceOf(box, picture))];
         SKRect part = ViewOf(places, picture.Width, picture.Height);
@@ -180,7 +180,7 @@ internal static class BoxNetworks
         return colours;
     }
 
-    private static SKRect PlaceOf(PictureBox box, SKBitmap picture) => new(
+    private static SKRect PlaceOf(Box box, SKBitmap picture) => new(
         (float)box.Left * picture.Width,
         (float)box.Top * picture.Height,
         (float)box.Right * picture.Width,

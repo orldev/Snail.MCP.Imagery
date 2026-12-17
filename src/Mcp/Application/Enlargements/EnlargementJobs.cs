@@ -77,7 +77,7 @@ public sealed class EnlargementJobs(ILocalFiles files, IWorkHistory history, IIm
 
     private static JobProgress? StageOf(EnlargementReport report) => report.State switch
     {
-        EnlargementState.Waiting => WorkStages.Waiting(report.Ahead),
+        EnlargementState.Waiting => WorkStages.Waiting(report.QueuedAhead),
         EnlargementState.Enlarging => WorkStages.Doing("enlarging"),
         _ => null
     };

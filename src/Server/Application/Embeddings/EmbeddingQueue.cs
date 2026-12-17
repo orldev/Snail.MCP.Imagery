@@ -77,7 +77,7 @@ internal sealed class EmbeddingQueue(IEmbeddingEngine engine, IModelStorage stor
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new EmbeddingResult([], new ImageryRefusal($"The batch took longer than {LongestBatch}.", "Send less at once, or smaller pictures.", RefusalTypes.Timeout));
+            return new EmbeddingResult([], new ImageryError($"The batch took longer than {LongestBatch}.", "Send less at once, or smaller pictures.", ErrorTypes.Timeout));
         }
     }
 

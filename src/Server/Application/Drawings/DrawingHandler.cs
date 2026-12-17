@@ -25,7 +25,7 @@ internal sealed class DrawingHandler(IDrawingEngine engine, IPictureFolders pict
         IReadOnlyList<string> sources = pictures.FindSources(id);
 
         if (sources.Count < task.Photos.Count)
-            return WorkResult.Failed(new ImageryRefusal("The photos of this drawing are no longer on the server.", "Ask again with the photos.", RefusalTypes.NotFound));
+            return WorkResult.Failed(new ImageryError("The photos of this drawing are no longer on the server.", "Ask again with the photos.", ErrorTypes.NotFound));
 
         string folder = pictures.Fresh(id);
         PictureSize size = DrawingSize.Of(task.Request, task.Photos);
@@ -36,7 +36,7 @@ internal sealed class DrawingHandler(IDrawingEngine engine, IPictureFolders pict
             for (int index = 0; index < photos.Count; index++)
             {
                 if (!pictures.TryFit(sources[index], size, photos[index]))
-                    return WorkResult.Failed(new ImageryRefusal($"Photo {index + 1} cannot be read to its end.", "Send a whole PNG, JPEG or WebP file.", RefusalTypes.Arguments));
+                    return WorkResult.Failed(new ImageryError($"Photo {index + 1} cannot be read to its end.", "Send a whole PNG, JPEG or WebP file.", ErrorTypes.Arguments));
             }
 
             DrawingInstructions told = new(task.Request.Prompt, model, size.Width, size.Height, task.Steps, task.Seeds) { Photos = photos };
@@ -57,6 +57,6 @@ internal sealed class DrawingHandler(IDrawingEngine engine, IPictureFolders pict
 
         return kept.Count == task.Seeds.Count
             ? new WorkResult { Pictures = kept, Revision = model.Revision, Engine = engine.Version }
-            : WorkResult.Failed(new ImageryRefusal($"{engine.Version} said it drew, and {task.Seeds.Count - kept.Count} of its pictures cannot be read.", null, RefusalTypes.Engine));
+            : WorkResult.Failed(new ImageryError($"{engine.Version} said it drew, and {task.Seeds.Count - kept.Count} of its pictures cannot be read.", null, ErrorTypes.Engine));
     }
 }

@@ -20,16 +20,16 @@ internal static class Reports
         {
             Id = work.Id,
             State = (DrawingState)work.State,
-            Ahead = queued.Ahead,
+            QueuedAhead = queued.Ahead,
             Model = work.Model,
             Revision = work.Result?.Revision,
             Engine = work.Result?.Engine,
             Steps = task.Steps,
             Urgency = task.Urgency,
-            AskedAt = work.AskedAt,
+            CreatedAt = work.AskedAt,
             StartedAt = work.StartedAt,
             EndedAt = work.EndedAt,
-            KeptUntil = work.KeptUntil,
+            ExpiresAt = work.KeptUntil,
             Failure = work.Result?.Failure,
             Pictures = work.Result?.Pictures ?? []
         };
@@ -46,17 +46,17 @@ internal static class Reports
         {
             Id = work.Id,
             State = (CutoutState)work.State,
-            Ahead = queued.Ahead,
+            QueuedAhead = queued.Ahead,
             Model = work.Model,
             Revision = work.Result?.Revision,
             Engine = work.Result?.Engine,
             Urgency = task.Urgency,
             Width = task.Source.Width,
             Height = task.Source.Height,
-            AskedAt = work.AskedAt,
+            CreatedAt = work.AskedAt,
             StartedAt = work.StartedAt,
             EndedAt = work.EndedAt,
-            KeptUntil = work.KeptUntil,
+            ExpiresAt = work.KeptUntil,
             Failure = work.Result?.Failure,
             Silhouettes = work.Result?.Silhouettes ?? []
         };
@@ -73,17 +73,17 @@ internal static class Reports
         {
             Id = work.Id,
             State = (EnlargementState)work.State,
-            Ahead = queued.Ahead,
+            QueuedAhead = queued.Ahead,
             Model = work.Model,
             Revision = work.Result?.Revision,
             Engine = work.Result?.Engine,
             Urgency = task.Urgency,
             Width = EvenOf(task.Source.Width * task.Request.Scale),
             Height = EvenOf(task.Source.Height * task.Request.Scale),
-            AskedAt = work.AskedAt,
+            CreatedAt = work.AskedAt,
             StartedAt = work.StartedAt,
             EndedAt = work.EndedAt,
-            KeptUntil = work.KeptUntil,
+            ExpiresAt = work.KeptUntil,
             Failure = work.Result?.Failure
         };
 

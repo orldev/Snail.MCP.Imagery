@@ -24,7 +24,7 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelSto
     private readonly string _program = Path.Combine(ServerSettings.Resolved(settings.Value.ProgramsFolder), Name);
 
     /// <inheritdoc/>
-    public async Task<ImageryRefusal?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
+    public async Task<ImageryError?> DownloadAsync(KnownModel model, CancellationToken cancellationToken)
     {
         foreach (RepositoryFiles part in model.Parts)
         {
@@ -38,7 +38,7 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelSto
     }
 
     /// <inheritdoc/>
-    public async Task<ImageryRefusal?> RemoveAsync(KnownModel model, CancellationToken cancellationToken)
+    public async Task<ImageryError?> RemoveAsync(KnownModel model, CancellationToken cancellationToken)
     {
         foreach (RepositoryFiles part in model.Parts.Where(storage.HasFilesOf))
         {
@@ -51,7 +51,7 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelSto
         return storage.HasFilesOf(model) ? Failed($"hf said it removed '{model.Name}', and its files are still in the cache.") : null;
     }
 
-    private async Task<ImageryRefusal?> RemoveAsync(RepositoryFiles part, CancellationToken cancellationToken)
+    private async Task<ImageryError?> RemoveAsync(RepositoryFiles part, CancellationToken cancellationToken)
     {
         using CancellationTokenSource limit = new(RemovalTimeout, time);
         using CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
@@ -62,11 +62,11 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelSto
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested)
         {
-            return new ImageryRefusal($"hf did not delete '{part.Repository}' within {RemovalTimeout}.", "Ask for the removal again.", RefusalTypes.Timeout);
+            return new ImageryError($"hf did not delete '{part.Repository}' within {RemovalTimeout}.", "Ask for the removal again.", ErrorTypes.Timeout);
         }
     }
 
-    private async Task<ImageryRefusal?> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
+    private async Task<ImageryError?> RunAsync(IEnumerable<string> arguments, CancellationToken cancellationToken)
     {
         if (!File.Exists(_program))
             return Failed($"The program that downloads models is not at {_program}.", $"Install mflux on the server, or set '{ServerSettings.SectionName}:{nameof(ServerSettings.ProgramsFolder)}'.");
@@ -81,5 +81,5 @@ internal sealed class HuggingFaceHub(IOptions<ServerSettings> settings, ModelSto
         return end.ExitCode == 0 ? null : Failed($"hf ended with the exit code {end.ExitCode}: {end.LastWords}", "Check that the server reaches huggingface.co.");
     }
 
-    private static ImageryRefusal Failed(string error, string? hint = null) => new(error, hint, RefusalTypes.Engine);
+    private static ImageryError Failed(string error, string? hint = null) => new(error, hint, ErrorTypes.Engine);
 }

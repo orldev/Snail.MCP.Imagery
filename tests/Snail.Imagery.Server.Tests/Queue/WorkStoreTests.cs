@@ -85,7 +85,7 @@ public sealed class WorkStoreTests : IDisposable
             """{"$type":"drawing","request":{"prompt":"a lemon","model":null,"width":640,"height":null,"seeds":[7],"steps":null,"urgency":"normal"},"steps":4,"seeds":[7],"photos":[{"width":16,"height":8,"hash":"ab"}],"urgency":"normal"}"""
         },
         {
-            new CutoutTask(new CutoutRequest { Boxes = [new PictureBox(0.1, 0.2, 0.5, 0.6)], Urgency = Urgency.High }, new SourcePicture(16, 8, "ab")),
+            new CutoutTask(new CutoutRequest { Boxes = [new Box(0.1, 0.2, 0.5, 0.6)], Urgency = Urgency.High }, new SourcePicture(16, 8, "ab")),
             """{"$type":"cutout","request":{"boxes":[{"left":0.1,"top":0.2,"right":0.5,"bottom":0.6}],"model":null,"urgency":"high"},"source":{"width":16,"height":8,"hash":"ab"},"urgency":"high"}"""
         },
         {

@@ -189,7 +189,7 @@ public sealed class BatchChaosTests : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
 
             if (Encoding.UTF8.GetString(picture.Span) == Broken)
-                throw new ImageryException(HttpStatusCode.BadRequest, new ImageryRefusal("The picture cannot be read.", "Send another.", RefusalTypes.Arguments));
+                throw new ImageryException(HttpStatusCode.BadRequest, new ImageryError("The picture cannot be read.", "Send another.", ErrorTypes.Arguments));
 
             CutoutReport report = new()
             {
@@ -199,7 +199,7 @@ public sealed class BatchChaosTests : IDisposable
                 Urgency = request!.Urgency,
                 Width = 16,
                 Height = 16,
-                AskedAt = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow,
                 Silhouettes = [new Silhouette(1, 0.5, 0.9)]
             };
 

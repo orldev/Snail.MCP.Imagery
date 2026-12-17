@@ -16,7 +16,7 @@ internal sealed class HuggingFaceApi(HttpClient http) : IModelHub
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
     /// <inheritdoc/>
-    public async Task<(HubModel? Model, ImageryRefusal? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken)
+    public async Task<(HubModel? Model, ImageryError? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken)
     {
         string address = revision is null ? $"api/models/{repository}" : $"api/models/{repository}/revision/{revision}";
 
@@ -25,7 +25,7 @@ internal sealed class HuggingFaceApi(HttpClient http) : IModelHub
             using HttpResponseMessage answer = await http.GetAsync(new Uri($"{address}?blobs=true", UriKind.Relative), cancellationToken);
 
             if (answer.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                return (null, new ImageryRefusal($"Hugging Face has no open model '{repository}'.", "Check its name on huggingface.co: it is owner/name.", RefusalTypes.NotFound));
+                return (null, new ImageryError($"Hugging Face has no open model '{repository}'.", "Check its name on huggingface.co: it is owner/name.", ErrorTypes.NotFound));
 
             answer.EnsureSuccessStatusCode();
             await using Stream body = await answer.Content.ReadAsStreamAsync(cancellationToken);
@@ -35,7 +35,7 @@ internal sealed class HuggingFaceApi(HttpClient http) : IModelHub
         }
         catch (Exception failure) when (IsSilence(failure) && !cancellationToken.IsCancellationRequested)
         {
-            return (null, new ImageryRefusal($"Hugging Face did not say what '{repository}' is: {failure.Message}", "Check that the server reaches huggingface.co, then ask again.", RefusalTypes.Engine));
+            return (null, new ImageryError($"Hugging Face did not say what '{repository}' is: {failure.Message}", "Check that the server reaches huggingface.co, then ask again.", ErrorTypes.Engine));
         }
     }
 

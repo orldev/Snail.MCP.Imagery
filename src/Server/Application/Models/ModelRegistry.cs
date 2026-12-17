@@ -79,7 +79,7 @@ internal sealed class ModelRegistry(
     /// Not cancelled with the request: weights deleted by half are worse than either. Once the model is withdrawn, whatever
     /// fails returns it: one left withdrawn could be neither used, installed nor removed until the server was started again.
     /// </remarks>
-    public async Task<ImageryRefusal?> RemoveAsync(string client, string name, bool evenIfUsed)
+    public async Task<ImageryError?> RemoveAsync(string client, string name, bool evenIfUsed)
     {
         if (catalog.Find(name) is not { } model)
             return Refusals.NoModel(name, catalog.Names);
@@ -94,7 +94,7 @@ internal sealed class ModelRegistry(
         {
             await StopInstalling(model);
 
-            ImageryRefusal? failure = storage.HasFilesOf(model) ? await weights.RemoveAsync(model, CancellationToken.None) : null;
+            ImageryError? failure = storage.HasFilesOf(model) ? await weights.RemoveAsync(model, CancellationToken.None) : null;
 
             if (failure is null)
                 catalog.Remove(model);
@@ -124,7 +124,7 @@ internal sealed class ModelRegistry(
     }
 
     /// <summary>Writes down how the running installation ended; a removed one is written nowhere.</summary>
-    public void Finish(RunningInstallation running, ImageryRefusal? failure)
+    public void Finish(RunningInstallation running, ImageryError? failure)
     {
         lock (_gate)
         {
@@ -170,13 +170,13 @@ internal sealed class ModelRegistry(
     }
 
     /// <remarks>The withdrawal comes last: a refusal before it leaves the model to be used.</remarks>
-    private ImageryRefusal? RefusalToRemove(string client, KnownModel model, bool evenIfUsed)
+    private ImageryError? RefusalToRemove(string client, KnownModel model, bool evenIfUsed)
     {
         if (storage.IsWithdrawn(model))
             return Leaving(model);
 
         if (!model.IsAdded && !storage.HasFilesOf(model) && !usage.Installations().Any(known => IsOf(model, known)))
-            return new ImageryRefusal($"The model '{model.Name}' is not installed.", null, RefusalTypes.NotFound);
+            return new ImageryError($"The model '{model.Name}' is not installed.", null, ErrorTypes.NotFound);
 
         if (!evenIfUsed && storage.IsInstalled(model) && UsersOf(client, model) is { Count: > 0 } users)
             return InUse($"The model '{model.Name}' is in use: {string.Join("; ", users)}.", "Remove it only when a person agrees to that: ask again with evenIfUsed=true.");
@@ -205,7 +205,7 @@ internal sealed class ModelRegistry(
         return users;
     }
 
-    private ImageryRefusal? ProblemOfSpace(KnownModel model)
+    private ImageryError? ProblemOfSpace(KnownModel model)
     {
         long missing = model.Bytes - storage.BytesOf(model);
         long free = storage.FreeBytes;
@@ -213,10 +213,10 @@ internal sealed class ModelRegistry(
         if (free - missing >= settings.Value.SpareBytes)
             return null;
 
-        return new ImageryRefusal(
+        return new ImageryError(
             $"The model '{model.Name}' needs {missing} more bytes, and the disk has {free} free, of which {settings.Value.SpareBytes} stay free.",
             "Remove a model nobody uses first.",
-            RefusalTypes.NoSpace);
+            ErrorTypes.NoSpace);
     }
 
     private ImageryModel Described(KnownModel model, IReadOnlyList<ModelUse> uses, IReadOnlyList<Installation> installations)
@@ -233,7 +233,7 @@ internal sealed class ModelRegistry(
             License = model.License,
             IsInstalled = isInstalled,
             IsDefault = IsDefault(model),
-            UsualSteps = model.UsualSteps,
+            DefaultSteps = model.UsualSteps,
             Bytes = model.Bytes,
             Revision = model.Revision,
             Installation = installation is null ? null : Described(model, installation),
@@ -261,7 +261,7 @@ internal sealed class ModelRegistry(
 
     private ModelInstallation Described(KnownModel model, Installation installation) => new()
     {
-        AskedAt = installation.AskedAt,
+        CreatedAt = installation.AskedAt,
         DoneBytes = Math.Min(model.Bytes, storage.BytesOf(model) + storage.IncompleteBytesOf(model)),
         Failure = installation.Failure
     };
@@ -273,8 +273,8 @@ internal sealed class ModelRegistry(
 
     private static bool IsOf(KnownModel model, Installation installation) => string.Equals(installation.Model, model.Name, StringComparison.Ordinal);
 
-    private static ImageryRefusal Leaving(KnownModel model) =>
-        new($"The model '{model.Name}' is being removed at this moment.", "That takes seconds.", RefusalTypes.Conflict);
+    private static ImageryError Leaving(KnownModel model) =>
+        new($"The model '{model.Name}' is being removed at this moment.", "That takes seconds.", ErrorTypes.Conflict);
 
-    private static ImageryRefusal InUse(string error, string hint) => new(error, hint, RefusalTypes.InUse);
+    private static ImageryError InUse(string error, string hint) => new(error, hint, ErrorTypes.InUse);
 }

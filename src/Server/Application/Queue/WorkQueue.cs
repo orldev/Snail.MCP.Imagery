@@ -195,10 +195,10 @@ internal sealed class WorkQueue(
     public void Recover()
     {
         DateTimeOffset now = time.GetUtcNow();
-        ImageryRefusal reason = new(
+        ImageryError reason = new(
             $"The server was interrupted {MaxInterruptions} times in the middle of this.",
             "The work may be what stops it: ask for a smaller picture, or look into the server's log.",
-            RefusalTypes.Interrupted);
+            ErrorTypes.Interrupted);
 
         lock (_gate)
         {
@@ -257,12 +257,12 @@ internal sealed class WorkQueue(
         if (IsOf(client, known) && known.Task.IsAskedLike(task))
             return new EnqueueResult(Placed(known));
 
-        ImageryRefusal reason = new("This id already names different work.", "Give every piece of work an id of its own.", RefusalTypes.Conflict);
+        ImageryError reason = new("This id already names different work.", "Give every piece of work an id of its own.", ErrorTypes.Conflict);
 
         return new EnqueueResult(null, Refusal: reason);
     }
 
-    private ImageryRefusal? RefusalToBegin(string client, KnownModel model)
+    private ImageryError? RefusalToBegin(string client, KnownModel model)
     {
         if (!storage.IsInstalled(model))
             return Refusals.NotInstalled(model.Name);
@@ -271,7 +271,7 @@ internal sealed class WorkQueue(
 
         return unfinished < settings.Value.MaxUnfinished
             ? null
-            : new ImageryRefusal($"{unfinished} pieces of work of this client are not finished, and that is the most it may have.", "Wait for some to finish, or remove those nobody needs.", RefusalTypes.TooMany);
+            : new ImageryError($"{unfinished} pieces of work of this client are not finished, and that is the most it may have.", "Wait for some to finish, or remove those nobody needs.", ErrorTypes.TooMany);
     }
 
     private QueuedWork Placed(Work work) => new(work, store.CountAhead(work.Id));

@@ -9,7 +9,7 @@ namespace Snail.MCP.Imagery.Application.Cutouts;
 public sealed record CutoutParameters(string Picture, string File)
 {
     /// <summary>The boxes around the things; none to cut out the subject.</summary>
-    public IReadOnlyList<PictureBox> Boxes { get; init; } = [];
+    public IReadOnlyList<Box> Boxes { get; init; } = [];
 
     /// <summary>Whether a mask goes beside each thing.</summary>
     public bool IsMasked { get; init; }

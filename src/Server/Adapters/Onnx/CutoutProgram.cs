@@ -31,7 +31,7 @@ internal static class CutoutProgram
             using SKBitmap? picture = UprightPicture.Read(task.Source);
 
             if (picture is null)
-                return Failed(Refusals.Damaged.Error);
+                return Failed(Refusals.Damaged.Message);
 
             IReadOnlyList<Silhouette> silhouettes = [.. Found(task, picture).Select(detected => Written(detected, picture, folder))];
             File.WriteAllBytes(SilhouettesIn(folder), JsonSerializer.SerializeToUtf8Bytes(silhouettes, ServerJson.Default.IReadOnlyListSilhouette));

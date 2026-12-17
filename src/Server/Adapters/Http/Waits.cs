@@ -20,6 +20,6 @@ internal static class Waits
     }
 
     /// <summary>Why <paramref name="text"/> is not such a time.</summary>
-    public static ImageryRefusal ProblemOf(string? text) =>
+    public static ImageryError ProblemOf(string? text) =>
         Refusals.Arguments($"wait is '{text}'.", $"It is seconds, from 0 to {ImageryLimits.MaxWait.TotalSeconds}.");
 }

@@ -30,7 +30,7 @@ namespace Snail.Imagery.Server.Adapters;
 [JsonSerializable(typeof(ModelAddition))]
 [JsonSerializable(typeof(IReadOnlyList<UnlistedModel>))]
 [JsonSerializable(typeof(ImageryStatus))]
-[JsonSerializable(typeof(ImageryRefusal))]
+[JsonSerializable(typeof(ImageryError))]
 [JsonSerializable(typeof(WorkTask))]
 [JsonSerializable(typeof(DrawingTask))]
 [JsonSerializable(typeof(CutoutTask))]

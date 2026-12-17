@@ -41,7 +41,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
 
         try
         {
-            ImageryRefusal? failure = await RunAsync(presets.Program, ArgumentsOf(presets, task), folder, cancellationToken);
+            ImageryError? failure = await RunAsync(presets.Program, ArgumentsOf(presets, task), folder, cancellationToken);
 
             return failure is null
                 ? new DrawingResult([.. task.Seeds.Select(seed => Path.Combine(folder, FileOf(seed, task.Seeds.Count)))])
@@ -70,18 +70,18 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
             "--low-ram",
             "--seed", Text(task.Seed)
         ];
-        ImageryRefusal? failure = await RunAsync(EnlargingProgram, arguments, folder, cancellationToken);
+        ImageryError? failure = await RunAsync(EnlargingProgram, arguments, folder, cancellationToken);
 
         return failure is null ? new EnlargementResult(Path.Combine(folder, LargerPicture)) : new EnlargementResult(null, failure);
     }
 
     /// <summary>Runs one of mflux's programs in <paramref name="folder"/>; null when it did its work, or why it did not.</summary>
-    private async Task<ImageryRefusal?> RunAsync(string name, IReadOnlyList<string> arguments, string folder, CancellationToken cancellationToken)
+    private async Task<ImageryError?> RunAsync(string name, IReadOnlyList<string> arguments, string folder, CancellationToken cancellationToken)
     {
         string program = Path.Combine(_programs, name);
 
         if (!File.Exists(program))
-            return new ImageryRefusal($"The program of the model is not at {program}.", $"Install mflux on the server, or set '{ServerSettings.SectionName}:{nameof(ServerSettings.ProgramsFolder)}'.", RefusalTypes.Engine);
+            return new ImageryError($"The program of the model is not at {program}.", $"Install mflux on the server, or set '{ServerSettings.SectionName}:{nameof(ServerSettings.ProgramsFolder)}'.", ErrorTypes.Engine);
 
         ProcessStartInfo start = ProgramRun.StartOf(program, arguments);
 
@@ -90,7 +90,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
         start.Environment["HF_HUB_OFFLINE"] = "1";
         ProgramEnd end = await ProgramRun.RunAsync(start, cancellationToken);
 
-        return end.ExitCode == 0 ? null : new ImageryRefusal($"mflux ended with the exit code {end.ExitCode}: {end.LastWords}", null, RefusalTypes.Engine);
+        return end.ExitCode == 0 ? null : new ImageryError($"mflux ended with the exit code {end.ExitCode}: {end.LastWords}", null, ErrorTypes.Engine);
     }
 
     private IReadOnlyList<string> ArgumentsOf(MfluxPresets presets, DrawingInstructions task) =>

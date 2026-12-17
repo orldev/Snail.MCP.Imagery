@@ -28,11 +28,11 @@ internal sealed class WrittenHub(params HubModel[] models) : IModelHub
             new("vae/model.safetensors", "b4", 1000)
         ]);
 
-    public Task<(HubModel? Model, ImageryRefusal? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken)
+    public Task<(HubModel? Model, ImageryError? Refusal)> FindAsync(string repository, string? revision, CancellationToken cancellationToken)
     {
         Asked.Enqueue((repository, revision));
         HubModel? found = models.FirstOrDefault(model => string.Equals(model.Repository, repository, StringComparison.OrdinalIgnoreCase) && (revision ?? model.Revision) == model.Revision);
-        ImageryRefusal? refusal = found is null ? new ImageryRefusal($"no '{repository}'", null, RefusalTypes.NotFound) : null;
+        ImageryError? refusal = found is null ? new ImageryError($"no '{repository}'", null, ErrorTypes.NotFound) : null;
 
         return Task.FromResult((found, refusal));
     }

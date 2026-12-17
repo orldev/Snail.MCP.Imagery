@@ -71,7 +71,7 @@ internal static class EmbeddingEndpoints
 
         foreach (IFormFile file in sent.Files)
         {
-            ImageryRefusal? unfit = SourcePicture.ProblemOf(await uploaded.TakeInAsync(file, cancellationToken));
+            ImageryError? unfit = SourcePicture.ProblemOf(await uploaded.TakeInAsync(file, cancellationToken));
             arrived.Add(new ArrivedPicture(uploaded.Paths.Count, uploaded.Paths[^1], unfit));
         }
 

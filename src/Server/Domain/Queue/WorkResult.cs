@@ -15,7 +15,7 @@ internal sealed record WorkResult
     public IReadOnlyList<Silhouette> Silhouettes { get; set; } = [];
 
     /// <summary>Why it failed; null when it did not.</summary>
-    public ImageryRefusal? Failure { get; init; }
+    public ImageryError? Failure { get; init; }
 
     /// <summary>The revision of the weights it was done with.</summary>
     public string? Revision { get; init; }
@@ -28,5 +28,5 @@ internal sealed record WorkResult
         Pictures.Any(picture => picture.Number == number) || Silhouettes.Any(silhouette => silhouette.Number == number);
 
     /// <summary>An outcome with nothing but a reason.</summary>
-    public static WorkResult Failed(ImageryRefusal reason) => new() { Failure = reason };
+    public static WorkResult Failed(ImageryError reason) => new() { Failure = reason };
 }

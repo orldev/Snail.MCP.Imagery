@@ -7,4 +7,4 @@ namespace Snail.Imagery.Server.Application.Models;
 /// <param name="Model">The model; null when it was refused.</param>
 /// <param name="IsNew">Whether this call began the installation.</param>
 /// <param name="Refusal">Why not; null when it was accepted.</param>
-internal sealed record InstallResult(ImageryModel? Model, bool IsNew = false, ImageryRefusal? Refusal = null);
+internal sealed record InstallResult(ImageryModel? Model, bool IsNew = false, ImageryError? Refusal = null);
