@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Snail.MCP.Imagery.Adapters.Files;
 using Snail.MCP.Imagery.Application.Ports;
 using Snail.MCP.Imagery.Domain.Embeddings;
 
@@ -105,27 +106,14 @@ public sealed partial class VectorCache(string folder, ILocalFiles files, TimePr
 
     private void Write(string note, CachedFolder cached)
     {
-        string draft = $"{note}.{Guid.NewGuid():N}";
-
         try
         {
-            MakeFolder();
-            File.WriteAllBytes(draft, JsonSerializer.SerializeToUtf8Bytes(cached, VectorCacheJson.Default.CachedFolder));
-            File.Move(draft, note, overwrite: true);
+            PrivateFile.Write(note, JsonSerializer.SerializeToUtf8Bytes(cached, VectorCacheJson.Default.CachedFolder));
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
             LogFailure(logger, note, failure);
         }
-    }
-
-    /// <remarks>For its owner alone: the memory names the pictures of this person.</remarks>
-    private void MakeFolder()
-    {
-        if (OperatingSystem.IsWindows())
-            Directory.CreateDirectory(folder);
-        else
-            Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     private void Touch(string note)

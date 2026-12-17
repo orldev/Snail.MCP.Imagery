@@ -41,9 +41,26 @@ public sealed class ModelTests : IDisposable
     [Fact]
     public void Catalog_OfModelsThatDraw_HasAProgramForEach()
     {
-        IEnumerable<KnownModel> drawing = ModelCatalog.All.Where(model => model.UsualSteps is not null);
+        IEnumerable<KnownModel> drawing = BuiltInModels.All.Where(model => model.UsualSteps is not null);
 
-        Assert.All(drawing, model => Assert.NotNull(MfluxPresets.Of(model.Name)));
+        Assert.All(drawing, model => Assert.NotNull(MfluxPresets.Of(model)));
+    }
+
+    /// <summary>The same for a family somebody may add a model of, and for each thing it can be used for.</summary>
+    [Fact]
+    public void Families_InEveryUseOfTheirs_HaveAProgram()
+    {
+        foreach (ModelFamily family in ModelFamilies.All)
+        {
+            foreach (ModelPurpose purpose in family.Purposes)
+            {
+                KnownModel itself = new AddedModel(family.Name, family.Name, family.Repository, family.Revision, "MIT", purpose, 1).Known()!;
+                KnownModel another = new AddedModel("another", family.Name, "a/another", "r", "MIT", purpose, 1).Known()!;
+
+                Assert.NotNull(MfluxPresets.Of(itself));
+                Assert.Equal(MfluxPresets.Of(itself), MfluxPresets.Of(another));
+            }
+        }
     }
 
     [Fact]

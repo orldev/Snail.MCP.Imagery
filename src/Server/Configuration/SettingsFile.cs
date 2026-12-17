@@ -6,15 +6,17 @@ internal static class SettingsFile
     /// <summary>The variable that names the file.</summary>
     public const string Variable = "SNAIL_IMAGERY_SETTINGS";
 
+    /// <summary>The full path <see cref="Variable"/> names; null when it is not set.</summary>
+    public static string? PathIn(IConfiguration configuration) =>
+        configuration[Variable] is { } file && !string.IsNullOrWhiteSpace(file) ? ServerSettings.Resolved(file) : null;
+
     extension(WebApplicationBuilder builder)
     {
         /// <summary>Reads the file <see cref="Variable"/> names, when it is set, over appsettings.json.</summary>
         public WebApplicationBuilder AddSettingsFile()
         {
-            string? file = builder.Configuration[Variable];
-
-            if (!string.IsNullOrWhiteSpace(file))
-                builder.Configuration.AddJsonFile(ServerSettings.Resolved(file), optional: false, reloadOnChange: false);
+            if (PathIn(builder.Configuration) is { } file)
+                builder.Configuration.AddJsonFile(file, optional: false, reloadOnChange: false);
 
             return builder;
         }

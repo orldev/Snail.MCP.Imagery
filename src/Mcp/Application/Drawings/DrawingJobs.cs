@@ -1,6 +1,7 @@
 using Snail.MCP.Imagery.Application.Ports;
 using Snail.MCP.Imagery.Domain;
 using Snail.MCP.Imagery.Domain.Drawings;
+using Snail.MCP.Imagery.Domain.History;
 using Snail.Sdk.Mcp.Hosting.Answers;
 using Snail.Sdk.Mcp.Hosting.Jobs;
 using Snail.Toolkit.Imagery;
@@ -10,8 +11,9 @@ namespace Snail.MCP.Imagery.Application.Drawings;
 
 /// <summary>Draws pictures on the Imagery server and saves them on this machine.</summary>
 /// <param name="files">The files of this machine.</param>
+/// <param name="history">Told which files a drawing began with and was saved as.</param>
 /// <param name="imagery">The Imagery server; null when none is set.</param>
-public sealed class DrawingJobs(ILocalFiles files, IImageryClient? imagery = null)
+public sealed class DrawingJobs(ILocalFiles files, IWorkHistory history, IImageryClient? imagery = null)
 {
     /// <summary>The drawing from words alone, or what is wrong with its parameters.</summary>
     public Answer<JobWork<DrawingResult>> FromWords(DrawingParameters parameters)
@@ -54,6 +56,7 @@ public sealed class DrawingJobs(ILocalFiles files, IImageryClient? imagery = nul
         CancellationToken cancellationToken)
     {
         List<ReadOnlyMemory<byte>> sent = [];
+        List<WorkFile> sources = [];
 
         foreach (string photo in photos)
         {
@@ -63,9 +66,13 @@ public sealed class DrawingJobs(ILocalFiles files, IImageryClient? imagery = nul
                 return read.As<DrawingReport>();
 
             sent.Add(bytes);
+            sources.Add(WorkFile.Of(sent.Count, photo, bytes.Span));
         }
 
-        return Answer.Ok(await server.Drawings.EditAsync(sent, request, told, cancellationToken));
+        DrawingReport report = await server.Drawings.EditAsync(sent, request, told, cancellationToken);
+        history.AddSources(report.Id, sources);
+
+        return Answer.Ok(report);
     }
 
     private async Task<Answer<DrawingResult>> DrawAsync(
@@ -130,6 +137,7 @@ public sealed class DrawingJobs(ILocalFiles files, IImageryClient? imagery = nul
 
         saved.Add(new SavedPicture(place, picture.Seed, picture.Width, picture.Height));
         previews.Add(preview);
+        history.AddFile(report.Id, WorkFile.Of(picture.Number, place, original));
 
         return null;
     }

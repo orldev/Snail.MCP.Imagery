@@ -469,6 +469,76 @@
     "skill": null
   },
   {
+    "name": "imagery_history",
+    "description": "Find how pictures were made from this machine: drawn, edited, cut out of their background or enlarged. Give a file to learn\nhow that picture came to be, or search by words, by what was done and by days; with nothing given the newest work is listed.\nFor a file the first of works made it, and the next ones made the pictures that one began with, back to the first known here.\nEach names its model and revision, when, the pictures it began with in sources and those it was saved as in files, where they\nlay then; a drawing its prompt, steps and the seed and size of each picture, a cutout its boxes, an enlargement its scale. To do\nit again, pass the same to the tool that did it. A source nobody made here, such as a photo, ends the way back; so does one\nchanged by another program. Old drawings may name no files. The history lies on this machine alone and\nkeeps the newest 10000 works. Changes nothing.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "words": {
+          "description": "Words the prompt or the name of a file contains, a source or a result, each of them anywhere and in any case, in the language the prompt was written in; any work when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "file": {
+          "description": "The absolute path of a picture this server made, to learn how; it may have been renamed or moved, but a copy another program saved anew is not known. Give it alone.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "kind": {
+          "description": "What was done: drawing from words, editing of photos, cutout of a thing from its background, or enlargement; any of them when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "drawing",
+            "editing",
+            "cutout",
+            "enlargement",
+            null
+          ],
+          "default": null
+        },
+        "since": {
+          "description": "The first day to look at, such as 2026-12-01; from the beginning when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "default": null
+        },
+        "until": {
+          "description": "The last day to look at, itself included; to this day when not given.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "default": null
+        },
+        "most": {
+          "description": "How many works to answer with, the newest ones, 1 to 100; 20 when not given.",
+          "type": "integer",
+          "default": 20
+        }
+      }
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "skill": null
+  },
+  {
     "name": "imagery_cancel",
     "description": "Stop a running job of this server, a drawing, an edit, a cutout, an enlargement, a search or an embedding, by the job\nresource its tool answered with: its work leaves the queue of the Imagery server or stops there, and others get their turn.\nAnswers with the state the job ended in: cancelled, or succeeded or failed when it ended before. What it saved already\nstays. A download of a model is stopped with imagery_model_remove instead.",
     "inputSchema": {
@@ -493,7 +563,7 @@
   },
   {
     "name": "imagery_models",
-    "description": "List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures\nfrom words, editing photos, cutting out the subject, cutting out things in boxes, enlarging pictures, or embedding,\nwhich is what a search goes by), its license, what it takes on the server\u0027s disk,\nhow far an installation is, when it last worked, for which projects (usedBy) and which programs run the same files\npast the server (sharedWith). Changes nothing.",
+    "description": "List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures\nfrom words, editing photos, cutting out the subject, cutting out things in boxes, enlarging pictures, or embedding,\nwhich is what a search goes by), its license, what it takes on the server\u0027s disk,\nhow far an installation is, when it last worked, for which projects (usedBy) and which programs run the same files\npast the server (sharedWith). unusedSince marks a model nobody needed for a month, and unusedBytes says what deleting\nall of those frees: tell the person when it is much, and delete one only when they say so. unlisted names weights on the\nserver\u0027s disk that are of no model here: imagery_model_add can put one on the list. Changes nothing.",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -503,6 +573,50 @@
       "idempotentHint": true,
       "openWorldHint": true,
       "readOnlyHint": true
+    },
+    "skill": null
+  },
+  {
+    "name": "imagery_model_add",
+    "description": "Put a model of Hugging Face on the list of the Imagery server, so imagery_model_install can download it and calls can name it.\nFor models that draw from words or edit photos and that mflux runs: those it knows itself and whole models made from them, not\nadapters (LoRA). The server looks the model up and answers with the name it got, its size and its license; nothing is downloaded\nyet. Refused with type license when products may not use it, and with arguments when the server cannot run it: the hint then names\nthe models it can. A model already there is answered as it is. imagery_model_remove takes an added one off the list again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "description": "The model\u0027s repository at huggingface.co, as owner/name, such as Tongyi-MAI/Z-Image.",
+          "type": "string"
+        },
+        "purpose": {
+          "description": "What to use it for, drawing or editing; what the model does when not given, and drawing for one that does both.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "drawing",
+            "editing",
+            null
+          ],
+          "default": null
+        },
+        "baseModel": {
+          "description": "The model it was made from, such as z-image-turbo, when its page does not say so itself; a refusal names those there are.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "repository"
+      ]
+    },
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": false
     },
     "skill": null
   },

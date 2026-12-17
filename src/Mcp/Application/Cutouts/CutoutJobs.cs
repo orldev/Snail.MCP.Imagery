@@ -1,6 +1,7 @@
 using Snail.MCP.Imagery.Application.Ports;
 using Snail.MCP.Imagery.Domain;
 using Snail.MCP.Imagery.Domain.Cutouts;
+using Snail.MCP.Imagery.Domain.History;
 using Snail.Sdk.Mcp.Hosting.Answers;
 using Snail.Sdk.Mcp.Hosting.Jobs;
 using Snail.Toolkit.Imagery;
@@ -10,8 +11,9 @@ namespace Snail.MCP.Imagery.Application.Cutouts;
 
 /// <summary>Cuts things out of pictures of this machine on the Imagery server.</summary>
 /// <param name="files">The files of this machine.</param>
+/// <param name="history">Told which file a cutout began with and which it was saved as.</param>
 /// <param name="imagery">The Imagery server; null when none is set.</param>
-public sealed class CutoutJobs(ILocalFiles files, IImageryClient? imagery = null)
+public sealed class CutoutJobs(ILocalFiles files, IWorkHistory history, IImageryClient? imagery = null)
 {
     /// <summary>The cutting, or what is wrong with its parameters.</summary>
     public Answer<JobWork<CutoutResult>> Of(CutoutParameters parameters)
@@ -49,6 +51,7 @@ public sealed class CutoutJobs(ILocalFiles files, IImageryClient? imagery = null
             if (report.Failure is { } failure)
                 return Refusals.Of(failure);
 
+            history.AddSources(report.Id, [WorkFile.Of(1, parameters.Picture, picture.Span)]);
             progress.Report(WorkStages.Saving);
 
             foreach (Silhouette silhouette in report.Silhouettes)
@@ -92,6 +95,7 @@ public sealed class CutoutJobs(ILocalFiles files, IImageryClient? imagery = null
         int? box = parameters.Boxes.Count > 0 ? silhouette.Number : null;
         saved.Add(new SavedCutout(place, null, box, silhouette.Coverage, silhouette.Sureness));
         previews.Add(preview);
+        history.AddFile(cutout, WorkFile.Of(silhouette.Number, place, thing));
 
         if (grey is null)
             return null;
@@ -102,6 +106,7 @@ public sealed class CutoutJobs(ILocalFiles files, IImageryClient? imagery = null
             return Unsaved(masked);
 
         saved[^1] = saved[^1] with { Mask = mask };
+        history.AddFile(cutout, WorkFile.Of(silhouette.Number, mask, grey));
 
         return null;
     }

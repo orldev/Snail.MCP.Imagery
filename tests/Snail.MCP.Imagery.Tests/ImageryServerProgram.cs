@@ -20,6 +20,9 @@ public sealed class ImageryServerProgram : IAsyncLifetime
     /// <summary>The variable that names a published server to test instead of the build beside the tests.</summary>
     private const string Variable = "SNAIL_IMAGERY_HTTP_SERVER";
 
+    /// <summary>The size of the weights somebody/elses, which lie in the cache and are of no model the server knows.</summary>
+    public const long UnlistedBytes = 5_000_000;
+
     private const string Assembly = "snail-imagery-server";
 
     /// <summary>The server under test, and the variable that names a published one to test instead of the build beside the tests.</summary>
@@ -27,8 +30,8 @@ public sealed class ImageryServerProgram : IAsyncLifetime
 
     private const string AskedVariable = "SNAIL_IMAGERY_SERVER";
 
-    /// <summary>A picture of one pixel: the script writes it for every seed, whatever it was told to draw.</summary>
-    private const string Pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    /// <summary>The smallest picture the server takes back as a photo: the script writes it for every seed, whatever it was told to draw.</summary>
+    private const string Swatch = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR42mM4EWBDEmIY1TCqYfhqAABNl1QQCkyLAQAAAABJRU5ErkJggg==";
 
     /// <summary>mflux: it names its files the way mflux does, and a prompt of "fail", "slow" or "endless" makes it fail, take its time or never end.</summary>
     private const string Drawing =
@@ -41,15 +44,15 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         esac
         while [ "$1" != "--seed" ]; do shift; done
         shift
-        if [ $# -eq 1 ]; then echo {{Pixel}} | base64 -d > drawn.png; exit 0; fi
-        for seed in "$@"; do echo {{Pixel}} | base64 -d > "drawn_seed_$seed.png"; done
+        if [ $# -eq 1 ]; then echo {{Swatch}} | base64 -d > drawn.png; exit 0; fi
+        for seed in "$@"; do echo {{Swatch}} | base64 -d > "drawn_seed_$seed.png"; done
         """;
 
     /// <summary>mflux again, which writes the larger picture where it always is.</summary>
     private const string Enlarging =
         $$"""
         #!/bin/sh
-        echo {{Pixel}} | base64 -d > larger.png
+        echo {{Swatch}} | base64 -d > larger.png
         """;
 
     /// <summary>hf: "download repository --revision revision …" brings the weights of Z-Image Turbo, "cache rm model/repository …" takes a model away.</summary>
@@ -81,6 +84,7 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         InstallEnlarging();
         InstallEmbedding();
         InstallNetworks();
+        WriteUnlisted();
         WriteProgram("mflux-generate-flux2", Drawing);
         WriteProgram("mflux-generate-qwen-edit", Drawing);
         WriteProgram("mflux-upscale-seedvr2", Enlarging);
@@ -156,6 +160,14 @@ public sealed class ImageryServerProgram : IAsyncLifetime
         Directory.CreateDirectory(transformer);
         using FileStream weights = File.Create(Path.Combine(transformer, "model.safetensors"));
         weights.SetLength(bytes);
+    }
+
+    /// <remarks>hf keeps the contents of every file in blobs, and the room a repository takes is counted there.</remarks>
+    private void WriteUnlisted()
+    {
+        string blobs = Directory.CreateDirectory(Path.Combine(_root, "hub", "models--somebody--elses", "blobs")).FullName;
+        using FileStream weights = File.Create(Path.Combine(blobs, "b1"));
+        weights.SetLength(UnlistedBytes);
     }
 
     /// <summary>A picture with two dark things in it: one on the left half and one on the right.</summary>

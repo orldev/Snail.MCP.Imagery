@@ -16,4 +16,7 @@ internal sealed record EnlargementTask(EnlargementRequest Request, SourcePicture
     /// <inheritdoc/>
     public override bool IsAskedLike(WorkTask other) =>
         other is EnlargementTask enlargement && Source == enlargement.Source && Request == enlargement.Request;
+
+    /// <inheritdoc/>
+    public override bool TakesMinutes() => true;
 }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Drawings;
+using Snail.Imagery.Server.Application.Models;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Application.Queue;
 using Snail.Imagery.Server.Configuration;
@@ -37,6 +38,7 @@ internal static class DrawingEndpoints
         Caller caller,
         HttpRequest request,
         WorkQueue queue,
+        ModelCatalog catalog,
         IPictureFolders pictures,
         IOptions<ServerSettings> settings,
         CancellationToken cancellationToken)
@@ -48,7 +50,7 @@ internal static class DrawingEndpoints
 
         ModelPurpose purpose = sent.Photos.Count > 0 ? ModelPurpose.Editing : ModelPurpose.Drawing;
 
-        if (DrawingRules.ProblemOf(sent.Request, purpose) is { } problem)
+        if (DrawingRules.ProblemOf(sent.Request, purpose, catalog) is { } problem)
             return problem.ToResult();
 
         using UploadedFiles uploaded = new(pictures);
@@ -64,7 +66,7 @@ internal static class DrawingEndpoints
             photos.Add(photo!);
         }
 
-        KnownModel model = ModelCatalog.Find(sent.Request.Model ?? settings.Value.DefaultFor(purpose))!;
+        KnownModel model = catalog.Find(sent.Request.Model ?? settings.Value.DefaultFor(purpose))!;
         DrawingTask task = DrawingTask.Of(sent.Request, photos, model.UsualSteps!.Value);
 
         return Answers.Of(queue.Ask(caller.Name, id, task, model, uploaded.Paths));

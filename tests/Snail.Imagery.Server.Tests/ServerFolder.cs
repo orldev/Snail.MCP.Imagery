@@ -21,25 +21,25 @@ internal sealed class ServerFolder : IDisposable
     }
 
     /// <summary>The model the server draws with when a request names none.</summary>
-    public static KnownModel Flux { get; } = ModelCatalog.Find("flux2-klein-4b")!;
+    public static KnownModel Flux { get; } = BuiltInModels.Find("flux2-klein-4b")!;
 
     /// <summary>The other one, which no test finds installed.</summary>
-    public static KnownModel ZImage { get; } = ModelCatalog.Find("z-image-turbo")!;
+    public static KnownModel ZImage { get; } = BuiltInModels.Find("z-image-turbo")!;
 
     /// <summary>The model that draws from photos, with an adapter from a repository of its own.</summary>
-    public static KnownModel Qwen { get; } = ModelCatalog.Find("qwen-image-edit-2511")!;
+    public static KnownModel Qwen { get; } = BuiltInModels.Find("qwen-image-edit-2511")!;
 
     /// <summary>A model that finds the subject of a picture.</summary>
-    public static KnownModel BiRefNet { get; } = ModelCatalog.Find("birefnet-lite")!;
+    public static KnownModel BiRefNet { get; } = BuiltInModels.Find("birefnet-lite")!;
 
     /// <summary>The model that finds things in boxes.</summary>
-    public static KnownModel Sam { get; } = ModelCatalog.Find("sam-vit-b")!;
+    public static KnownModel Sam { get; } = BuiltInModels.Find("sam-vit-b")!;
 
     /// <summary>The model that makes pictures larger.</summary>
-    public static KnownModel SeedVr { get; } = ModelCatalog.Find("seedvr2-3b")!;
+    public static KnownModel SeedVr { get; } = BuiltInModels.Find("seedvr2-3b")!;
 
     /// <summary>The model that turns pictures and words into vectors.</summary>
-    public static KnownModel SigLip { get; } = ModelCatalog.Find("siglip2-base-224")!;
+    public static KnownModel SigLip { get; } = BuiltInModels.Find("siglip2-base-224")!;
 
     public string Root { get; } = TestFolder.Create();
 

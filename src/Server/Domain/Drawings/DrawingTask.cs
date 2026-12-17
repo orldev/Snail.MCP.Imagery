@@ -33,4 +33,7 @@ internal sealed record DrawingTask(DrawingRequest Request, int Steps, IReadOnlyL
         && Photos.SequenceEqual(drawing.Photos)
         && Request.Seeds.SequenceEqual(drawing.Request.Seeds)
         && Request with { Seeds = drawing.Request.Seeds } == drawing.Request;
+
+    /// <inheritdoc/>
+    public override bool TakesMinutes() => Photos.Count > 0;
 }

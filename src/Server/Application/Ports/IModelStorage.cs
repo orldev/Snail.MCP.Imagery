@@ -1,4 +1,5 @@
 using Snail.Imagery.Server.Domain.Models;
+using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Application.Ports;
 
@@ -16,6 +17,12 @@ internal interface IModelStorage
 
     /// <summary>Whether the cache holds anything of <paramref name="model"/>, whole or not.</summary>
     bool HasFilesOf(KnownModel model);
+
+    /// <summary>When the weights of <paramref name="model"/> came to this Mac; null when they are not there.</summary>
+    DateTimeOffset? ArrivedAt(KnownModel model);
+
+    /// <summary>The weights in the cache that are of none of <paramref name="models"/>, the largest first.</summary>
+    IReadOnlyList<UnlistedModel> Unlisted(IReadOnlyList<KnownModel> models);
 
     /// <summary>How much of <paramref name="model"/> is there in whole files.</summary>
     long BytesOf(KnownModel model);

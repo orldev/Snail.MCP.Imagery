@@ -53,7 +53,7 @@ internal sealed class DrawingHandler(IDrawingEngine engine, IPictureFolders pict
 
     private WorkResult Kept(Guid id, DrawingTask task, KnownModel model, DrawingResult drawn)
     {
-        List<DrawnPicture> kept = [.. drawn.Files.Select((file, index) => pictures.Keep(id, index + 1, task.Seeds[index], file)).OfType<DrawnPicture>()];
+        List<DrawnPicture> kept = [.. drawn.Files.Select((file, index) => pictures.Keep(id, index + 1, task.Seeds[index], file, new PictureMark(id, index + 1))).OfType<DrawnPicture>()];
 
         return kept.Count == task.Seeds.Count
             ? new WorkResult { Pictures = kept, Revision = model.Revision, Engine = engine.Version }

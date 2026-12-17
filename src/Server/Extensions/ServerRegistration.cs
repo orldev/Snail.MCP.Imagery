@@ -26,6 +26,8 @@ internal static class ServerRegistration
             services.TryAddSingleton(TimeProvider.System);
             services.AddSingleton<ChangeSignal>();
             services.AddSingleton<MemoryGate>();
+            services.AddSingleton<LiveSettings>();
+            services.AddHostedService<SettingsWatcher>();
             services.AddSingleton<ClientKeys>();
             services.AddSingleton<IPictureFolders, PictureFolders>();
 

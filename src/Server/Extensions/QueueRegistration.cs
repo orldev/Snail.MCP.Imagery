@@ -14,6 +14,7 @@ internal static class QueueRegistration
         /// <summary>The queue, the file it is kept in, its worker and what clears away the expired.</summary>
         public IServiceCollection AddLine()
         {
+            services.AddSingleton<Database>();
             services.AddSingleton<TaskJson>();
             services.AddSingleton<WorkStore>();
             services.AddSingleton<IWorkStore>(provider => provider.GetRequiredService<WorkStore>());

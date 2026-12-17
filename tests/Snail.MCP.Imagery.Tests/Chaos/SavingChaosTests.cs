@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Protocol;
 using Snail.MCP.Imagery.Adapters.Files;
+using Snail.MCP.Imagery.Adapters.History;
 using Snail.MCP.Imagery.Application.Cutouts;
 using Snail.MCP.Imagery.Application.Drawings;
 using Snail.MCP.Imagery.Tools;
@@ -67,7 +69,7 @@ public sealed class SavingChaosTests : IDisposable
         string scene = Path.Combine(_root, "scene.png");
         string file = Path.Combine(_root, "cup.png");
         await File.WriteAllBytesAsync(scene, [1, 2, 3]);
-        CutoutTools tools = new(new Jobs("imagery"), new CutoutJobs(new LocalFiles(), new BreakingServer { LostFrom = 2 }));
+        CutoutTools tools = new(new Jobs("imagery"), new CutoutJobs(new LocalFiles(), History(), new BreakingServer { LostFrom = 2 }));
 
         CallToolResult answer = await tools.RemoveBackgroundAsync(scene, file, [new PictureBox(0, 0, 0.5, 1), new PictureBox(0.5, 0, 1, 1)]);
 
@@ -85,7 +87,9 @@ public sealed class SavingChaosTests : IDisposable
         Assert.True(answer.IsOk(), answer.Text());
     }
 
-    private static PictureTools Drawing(BreakingServer server) => new(new Jobs("imagery"), new DrawingJobs(new LocalFiles(), server));
+    private PictureTools Drawing(BreakingServer server) => new(new Jobs("imagery"), new DrawingJobs(new LocalFiles(), History(), server));
+
+    private HistoryStore History() => new(Path.Combine(_root, "history"), NullLogger<HistoryStore>.Instance);
 
     /// <summary>An Imagery server that draws at once and is lost from a picture on.</summary>
     private sealed class BreakingServer : IImageryClient, IDrawings, ICutouts

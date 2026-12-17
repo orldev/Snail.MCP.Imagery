@@ -62,7 +62,7 @@ internal static class EnlargementEndpoints
         if ((SourcePicture.ProblemOf(source) ?? EnlargementRules.ProblemOf(source!, enlargement.Scale)) is { } unfit)
             return unfit.ToResult();
 
-        KnownModel model = ModelCatalog.Find(enlargement.Model ?? settings.Value.DefaultFor(ModelPurpose.Enlarging))!;
+        KnownModel model = BuiltInModels.Find(enlargement.Model ?? settings.Value.DefaultFor(ModelPurpose.Enlarging))!;
 
         return Answers.Of(queue.Ask(caller.Name, id, new EnlargementTask(enlargement, source!), model, uploaded.Paths));
     }

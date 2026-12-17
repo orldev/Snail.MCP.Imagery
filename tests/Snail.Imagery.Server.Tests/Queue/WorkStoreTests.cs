@@ -48,10 +48,11 @@ public sealed class WorkStoreTests : IDisposable
             command.ExecuteNonQuery();
         }
 
-        using (WorkStore store = Opened())
-            Assert.Equal(1, store.CountIn(WorkState.Waiting));
+        using (Database opened = Opened())
+            Assert.Equal(1, StoreIn(opened).CountIn(WorkState.Waiting));
 
-        using WorkStore reopened = Opened();
+        using Database database = Opened();
+        WorkStore reopened = StoreIn(database);
         Work drawn = reopened.Find(Guid.Parse("0193b1f0-0000-7000-8000-000000000002"))!;
         Work waiting = reopened.TakeNext(DateTimeOffset.UtcNow)!;
         DrawingTask task = Assert.IsType<DrawingTask>(waiting.Task);
@@ -68,7 +69,8 @@ public sealed class WorkStoreTests : IDisposable
     {
         Work asked = new() { Id = Guid.CreateVersion7(), Client = "folio", Task = (WorkTask)task, State = WorkState.Waiting, Model = "m", AskedAt = DateTimeOffset.UtcNow };
 
-        using WorkStore store = Opened();
+        using Database database = Opened();
+        WorkStore store = StoreIn(database);
         store.Add(asked);
         Work found = store.Find(asked.Id)!;
 
@@ -92,11 +94,13 @@ public sealed class WorkStoreTests : IDisposable
         }
     };
 
-    private WorkStore Opened()
+    private Database Opened() => new(Options.Create(new ServerSettings { DataFolder = _folder.Data }));
+
+    private static WorkStore StoreIn(Database database)
     {
         TaskJson tasks = new([new TaskName("drawing", typeof(DrawingTask)), new TaskName("cutout", typeof(CutoutTask)), new TaskName("enlargement", typeof(EnlargementTask))]);
 
-        return new WorkStore(Options.Create(new ServerSettings { DataFolder = _folder.Data }), tasks);
+        return new WorkStore(database, tasks);
     }
 
     private string KeptTask()

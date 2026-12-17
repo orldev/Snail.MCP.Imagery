@@ -26,7 +26,14 @@ internal sealed class WorkQueue(
     /// <remarks>Work that takes the server down with it would otherwise do so after every restart.</remarks>
     public const int MaxInterruptions = 3;
 
+    /// <summary>How many times work gives way to urgent work before it is done to its end.</summary>
+    /// <remarks>It begins anew each time, so a client that asks urgently all day would keep it from ever being finished.</remarks>
+    public const int MaxGivingWay = 2;
+
     private readonly Lock _gate = new();
+
+    /// <summary>How many times the unfinished works gave way; forgotten with a restart, after which they begin anew anyway.</summary>
+    private readonly Dictionary<Guid, int> _gaveWay = [];
 
     private RunningWork? _running;
 
@@ -59,6 +66,7 @@ internal sealed class WorkQueue(
 
             pictures.KeepSources(id, sources);
             store.Add(work);
+            MakeWayFor(task);
             enqueued = new EnqueueResult(Placed(work), IsNew: true);
         }
 
@@ -94,6 +102,7 @@ internal sealed class WorkQueue(
                 return false;
 
             store.Remove(id);
+            _gaveWay.Remove(id);
             pictures.RemoveSources(id);
 
             if (_running is { } running && running.Work.Id == id)
@@ -147,6 +156,7 @@ internal sealed class WorkQueue(
         lock (_gate)
         {
             _running = null;
+            _gaveWay.Remove(work.Id);
 
             if (result.Failure is null)
                 usage.RecordUse(new ModelUse(work.Model, work.Client, now));
@@ -164,7 +174,7 @@ internal sealed class WorkQueue(
         changes.Announce();
     }
 
-    /// <summary>Gives the running work back to the queue: the server stops, and the work is not to blame.</summary>
+    /// <summary>Gives the running work back to the queue: the server stops or urgent work came, and the work is not to blame.</summary>
     public void PutBack(RunningWork running)
     {
         lock (_gate)
@@ -176,6 +186,8 @@ internal sealed class WorkQueue(
 
             pictures.Remove(running.Work.Id);
         }
+
+        changes.Announce();
     }
 
     /// <summary>Settles what was left in the middle: back into the queue, or given up after <see cref="MaxInterruptions"/>.</summary>
@@ -222,6 +234,22 @@ internal sealed class WorkQueue(
 
             return expired.Count;
         }
+    }
+
+    /// <summary>Has the running work give way when it would keep an urgent <paramref name="task"/> waiting for minutes.</summary>
+    private void MakeWayFor(WorkTask task)
+    {
+        if (task.Urgency != Urgency.High || _running is not { IsRemoved: false, IsGivingWay: false } running)
+            return;
+
+        Work slower = running.Work;
+        int times = _gaveWay.GetValueOrDefault(slower.Id);
+
+        if (slower.Task.Urgency == Urgency.High || !slower.Task.TakesMinutes() || times == MaxGivingWay)
+            return;
+
+        _gaveWay[slower.Id] = times + 1;
+        running.GiveWay();
     }
 
     private EnqueueResult Repeated(string client, Work known, WorkTask task)

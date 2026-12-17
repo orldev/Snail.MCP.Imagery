@@ -27,6 +27,8 @@ namespace Snail.Imagery.Server.Adapters;
 [JsonSerializable(typeof(EnlargementReport))]
 [JsonSerializable(typeof(IReadOnlyList<ImageryModel>))]
 [JsonSerializable(typeof(ImageryModel))]
+[JsonSerializable(typeof(ModelAddition))]
+[JsonSerializable(typeof(IReadOnlyList<UnlistedModel>))]
 [JsonSerializable(typeof(ImageryStatus))]
 [JsonSerializable(typeof(ImageryRefusal))]
 [JsonSerializable(typeof(WorkTask))]

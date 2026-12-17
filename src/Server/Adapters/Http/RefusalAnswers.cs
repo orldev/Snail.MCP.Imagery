@@ -18,6 +18,7 @@ internal static class RefusalAnswers
         RefusalTypes.Forbidden => StatusCodes.Status403Forbidden,
         RefusalTypes.NotFound => StatusCodes.Status404NotFound,
         RefusalTypes.Conflict or RefusalTypes.InUse or RefusalTypes.NotInstalled => StatusCodes.Status409Conflict,
+        RefusalTypes.License => StatusCodes.Status422UnprocessableEntity,
         RefusalTypes.TooMany => StatusCodes.Status429TooManyRequests,
         RefusalTypes.Busy => StatusCodes.Status503ServiceUnavailable,
         RefusalTypes.NoSpace => StatusCodes.Status507InsufficientStorage,

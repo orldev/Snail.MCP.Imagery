@@ -85,12 +85,15 @@ internal sealed class PictureFolders : IPictureFolders
     }
 
     /// <inheritdoc/>
-    public DrawnPicture? Keep(Guid id, int number, int seed, string drawn)
+    public DrawnPicture? Keep(Guid id, int number, int seed, string drawn, PictureMark? mark = null)
     {
         using SKBitmap? bitmap = File.Exists(drawn) ? SKBitmap.Decode(drawn) : null;
 
         if (bitmap is null)
             return null;
+
+        if (mark is not null)
+            File.WriteAllBytes(drawn, mark.WriteTo(File.ReadAllBytes(drawn)));
 
         string file = FileOf(id, number, PictureKind.Original);
         Preview.Write(bitmap, FileOf(id, number, PictureKind.Preview));

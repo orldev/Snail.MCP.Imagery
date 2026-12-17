@@ -14,6 +14,8 @@ internal static class ModelEndpoints
         public IEndpointRouteBuilder MapModels()
         {
             endpoints.MapGet("/models", (ModelRegistry registry) => TypedResults.Json(registry.All(), ServerJson.Default.IReadOnlyListImageryModel));
+            endpoints.MapPost("/models", AddAsync);
+            endpoints.MapGet("/models/unlisted", (ModelRegistry registry) => TypedResults.Json(registry.Unlisted(), ServerJson.Default.IReadOnlyListUnlistedModel));
             endpoints.MapGet("/models/{name}", FindAsync);
             endpoints.MapPut("/models/{name}", Install);
             endpoints.MapDelete("/models/{name}", RemoveAsync);
@@ -22,14 +24,31 @@ internal static class ModelEndpoints
         }
     }
 
-    private static async Task<IResult> FindAsync(string name, string? wait, ModelRegistry registry, CancellationToken cancellationToken)
+    private static async Task<IResult> FindAsync(string name, string? wait, ModelRegistry registry, ModelCatalog catalog, CancellationToken cancellationToken)
     {
         if (Waits.Of(wait) is not { } limit)
             return Waits.ProblemOf(wait).ToResult();
 
         ImageryModel? model = await registry.FindSettledAsync(name, limit, cancellationToken);
 
-        return model is null ? Refusals.NoModel(name).ToResult() : TypedResults.Json(model, ServerJson.Default.ImageryModel);
+        return model is null ? Refusals.NoModel(name, catalog.Names).ToResult() : TypedResults.Json(model, ServerJson.Default.ImageryModel);
+    }
+
+    private static async Task<IResult> AddAsync(HttpRequest request, Caller caller, ModelAdder adder, ModelRegistry registry, CancellationToken cancellationToken)
+    {
+        if (!caller.CanManageModels)
+            return Refusals.NoModelManagement.ToResult();
+
+        (ModelAddition? addition, HttpRefusal? unread) = await SentAddition.ReadAsync(request, cancellationToken);
+
+        if (addition is null)
+            return unread!.ToResult();
+
+        AddResult added = await adder.AddAsync(addition, cancellationToken);
+
+        return added.Model is null
+            ? added.Refusal!.ToResult()
+            : TypedResults.Json(registry.Find(added.Model.Name), ServerJson.Default.ImageryModel, statusCode: added.IsNew ? StatusCodes.Status201Created : StatusCodes.Status200OK);
     }
 
     private static IResult Install(string name, Caller caller, ModelRegistry registry)

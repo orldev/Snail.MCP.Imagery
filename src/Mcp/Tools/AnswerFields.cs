@@ -1,6 +1,8 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Snail.MCP.Imagery.Domain;
+using Snail.MCP.Imagery.Domain.History;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.MCP.Imagery.Tools;
@@ -24,6 +26,24 @@ internal static class AnswerFields
             ["problem"] = diagnosis.Problem
         };
     }
+
+    /// <summary>How finished work was done, each work with the fields its kind has and no others.</summary>
+    public static JsonObject Of(HistoryList history) => new() { ["works"] = new JsonArray([.. history.Works.Select(Of)]) };
+
+    private static JsonObject Of(PastWork work)
+    {
+        JsonObject fields = JsonSerializer.SerializeToNode(work.Entry, ImageryToolJson.Default.HistoryEntry)!.AsObject();
+
+        fields["sources"] = new JsonArray([.. work.Sources.Select(source => JsonValue.Create(source.Path))]);
+        fields["files"] = new JsonArray([.. work.Files.Select(Of)]);
+
+        foreach (string absent in fields.Where(field => field.Value is null or JsonArray { Count: 0 }).Select(field => field.Key).ToList())
+            fields.Remove(absent);
+
+        return fields;
+    }
+
+    private static JsonObject Of(WorkFile file) => new() { ["number"] = file.Number, ["file"] = file.Path };
 
     private static JsonObject Of(ImageryStatus status) => new()
     {

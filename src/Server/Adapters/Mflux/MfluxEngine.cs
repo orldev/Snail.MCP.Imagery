@@ -35,7 +35,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
     /// <inheritdoc/>
     public async Task<DrawingResult> DrawAsync(DrawingInstructions task, string folder, CancellationToken cancellationToken)
     {
-        MfluxPresets presets = MfluxPresets.Of(task.Model.Name) ?? throw new InvalidOperationException($"The model '{task.Model.Name}' does not draw.");
+        MfluxPresets presets = MfluxPresets.Of(task.Model) ?? throw new InvalidOperationException($"The model '{task.Model.Name}' does not draw.");
         string prompt = Path.Combine(folder, PromptFile);
         await File.WriteAllTextAsync(prompt, task.Prompt, cancellationToken);
 
@@ -95,7 +95,7 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
 
     private IReadOnlyList<string> ArgumentsOf(MfluxPresets presets, DrawingInstructions task) =>
     [
-        "--model", task.Model.Name,
+        .. ModelOf(task.Model),
         "--quantize", Text(presets.Bits),
         "--steps", Text(task.Steps),
         "--width", Text(task.Width),
@@ -108,6 +108,13 @@ internal sealed class MfluxEngine(IOptions<ServerSettings> settings, ModelStorag
         .. PhotosOf(task),
         "--seed", .. task.Seeds.Select(Text)
     ];
+
+    /// <remarks>
+    /// A model mflux does not know goes as a folder: it would look for the newest revision of the repository, and only the one the
+    /// model was added at is on the disk.
+    /// </remarks>
+    private IReadOnlyList<string> ModelOf(KnownModel model) =>
+        model.Family is { } family ? ["--model", storage.FolderOf(model), "--base-model", family] : ["--model", model.Name];
 
     private static IReadOnlyList<string> GuidanceOf(MfluxPresets presets) => presets.Guidance is { } guidance ? ["--guidance", Text(guidance)] : [];
 

@@ -30,10 +30,10 @@ internal static class CutoutRules
 
         ModelPurpose purpose = PurposeOf(request);
 
-        return request.Model is { } model && ModelCatalog.Find(model, purpose) is null
+        return request.Model is { } model && BuiltInModels.Find(model, purpose) is null
             ? Refusals.Arguments(
                 purpose == ModelPurpose.Boxes ? $"There is no model '{model}' that cuts by boxes." : $"There is no model '{model}' that cuts out the subject.",
-                $"Name one of: {ModelCatalog.NamesFor(purpose)}; or none for the usual one.")
+                $"Name one of: {BuiltInModels.NamesFor(purpose)}; or none for the usual one.")
             : null;
     }
 

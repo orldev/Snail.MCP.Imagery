@@ -38,7 +38,7 @@ internal static class EmbeddingRules
     }
 
     private static ImageryRefusal? ProblemOf(string? model) =>
-        model is not null && ModelCatalog.Find(model, ModelPurpose.Embedding) is null
-            ? Refusals.Arguments($"There is no model '{model}' that makes vectors.", $"Name one of: {ModelCatalog.NamesFor(ModelPurpose.Embedding)}; or none for the usual one.")
+        model is not null && BuiltInModels.Find(model, ModelPurpose.Embedding) is null
+            ? Refusals.Arguments($"There is no model '{model}' that makes vectors.", $"Name one of: {BuiltInModels.NamesFor(ModelPurpose.Embedding)}; or none for the usual one.")
             : null;
 }

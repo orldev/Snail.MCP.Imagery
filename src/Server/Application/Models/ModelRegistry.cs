@@ -12,15 +12,17 @@ namespace Snail.Imagery.Server.Application.Models;
 
 /// <summary>Where models are looked up, asked for and removed, and where the installer takes the next one.</summary>
 internal sealed class ModelRegistry(
+    ModelCatalog catalog,
     WorkQueue queue,
     IModelUsageStore usage,
     IModelStorage storage,
     IModelSource weights,
     ChangeSignal changes,
     TimeProvider time,
+    LiveSettings live,
     IOptions<ServerSettings> settings)
 {
-    /// <summary>How long after its last work a model still counts as used by a client.</summary>
+    /// <summary>How long after its last work a model still counts as used.</summary>
     private static readonly TimeSpan Recent = TimeSpan.FromDays(30);
 
     private readonly Lock _gate = new();
@@ -33,12 +35,15 @@ internal sealed class ModelRegistry(
         IReadOnlyList<ModelUse> uses = usage.ModelUses();
         IReadOnlyList<Installation> installations = usage.Installations();
 
-        return [.. ModelCatalog.All.Select(model => Described(model, uses, installations))];
+        return [.. catalog.All.Select(model => Described(model, uses, installations))];
     }
 
     /// <summary>The model of that name; null when there is none.</summary>
     public ImageryModel? Find(string name) =>
-        ModelCatalog.Find(name) is { } model ? Described(model, usage.ModelUses(), usage.Installations()) : null;
+        catalog.Find(name) is { } model ? Described(model, usage.ModelUses(), usage.Installations()) : null;
+
+    /// <summary>The weights on this Mac that are of no model of the catalog.</summary>
+    public IReadOnlyList<UnlistedModel> Unlisted() => storage.Unlisted(catalog.All);
 
     /// <summary>The model of that name once its installation is over, or as it is when <paramref name="wait"/> is over.</summary>
     public Task<ImageryModel?> FindSettledAsync(string name, TimeSpan wait, CancellationToken cancellationToken) =>
@@ -47,8 +52,8 @@ internal sealed class ModelRegistry(
     /// <summary>Asks for a model, or finds it installed or on its way.</summary>
     public InstallResult Install(string client, string name)
     {
-        if (ModelCatalog.Find(name) is not { } model)
-            return new InstallResult(null, Refusal: Refusals.NoModel(name));
+        if (catalog.Find(name) is not { } model)
+            return new InstallResult(null, Refusal: Refusals.NoModel(name, catalog.Names));
 
         lock (_gate)
         {
@@ -76,8 +81,8 @@ internal sealed class ModelRegistry(
     /// </remarks>
     public async Task<ImageryRefusal?> RemoveAsync(string client, string name, bool evenIfUsed)
     {
-        if (ModelCatalog.Find(name) is not { } model)
-            return Refusals.NoModel(name);
+        if (catalog.Find(name) is not { } model)
+            return Refusals.NoModel(name, catalog.Names);
 
         lock (_gate)
         {
@@ -89,7 +94,12 @@ internal sealed class ModelRegistry(
         {
             await StopInstalling(model);
 
-            return storage.HasFilesOf(model) ? await weights.RemoveAsync(model, CancellationToken.None) : null;
+            ImageryRefusal? failure = storage.HasFilesOf(model) ? await weights.RemoveAsync(model, CancellationToken.None) : null;
+
+            if (failure is null)
+                catalog.Remove(model);
+
+            return failure;
         }
         finally
         {
@@ -104,7 +114,7 @@ internal sealed class ModelRegistry(
         lock (_gate)
         {
             Installation? next = usage.Installations().FirstOrDefault(known => known.Failure is null);
-            _running = next is not null && ModelCatalog.Find(next.Model) is { } model ? new RunningInstallation(model, next.Client) : null;
+            _running = next is not null && catalog.Find(next.Model) is { } model ? new RunningInstallation(model, next.Client) : null;
 
             if (next is not null && _running is null)
                 usage.RemoveInstallation(next.Model);
@@ -165,7 +175,7 @@ internal sealed class ModelRegistry(
         if (storage.IsWithdrawn(model))
             return Leaving(model);
 
-        if (!storage.HasFilesOf(model) && !usage.Installations().Any(known => IsOf(model, known)))
+        if (!model.IsAdded && !storage.HasFilesOf(model) && !usage.Installations().Any(known => IsOf(model, known)))
             return new ImageryRefusal($"The model '{model.Name}' is not installed.", null, RefusalTypes.NotFound);
 
         if (!evenIfUsed && storage.IsInstalled(model) && UsersOf(client, model) is { Count: > 0 } users)
@@ -229,10 +239,24 @@ internal sealed class ModelRegistry(
             Installation = installation is null ? null : Described(model, installation),
             LastUsedAt = latest.FirstOrDefault()?.LastUsedAt,
             UsedBy = [.. latest.Select(use => use.Client)],
-            SharedWith = NeighboursOf(model)
+            SharedWith = NeighboursOf(model),
+            UnusedSince = isInstalled ? UnusedSince(model, latest.FirstOrDefault()?.LastUsedAt) : null,
+            IsAdded = model.IsAdded
         };
 
         return described;
+    }
+
+    /// <summary>Since when nobody needs an installed model; null when somebody may.</summary>
+    /// <remarks>One nobody used yet counts from the day it came: it may have been installed for tomorrow.</remarks>
+    private DateTimeOffset? UnusedSince(KnownModel model, DateTimeOffset? lastUsedAt)
+    {
+        if (IsDefault(model) || NeighboursOf(model).Count > 0)
+            return null;
+
+        DateTimeOffset? since = new[] { lastUsedAt, storage.ArrivedAt(model) }.Max();
+
+        return since <= time.GetUtcNow() - Recent ? since : null;
     }
 
     private ModelInstallation Described(KnownModel model, Installation installation) => new()
@@ -243,7 +267,7 @@ internal sealed class ModelRegistry(
     };
 
     private IReadOnlyList<string> NeighboursOf(KnownModel model) =>
-        [.. settings.Value.Neighbours.Where(neighbour => neighbour.Models.Contains(model.Name, StringComparer.Ordinal)).Select(neighbour => neighbour.Name)];
+        [.. live.Neighbours.Where(neighbour => neighbour.Models.Contains(model.Name, StringComparer.Ordinal)).Select(neighbour => neighbour.Name)];
 
     private bool IsDefault(KnownModel model) => string.Equals(model.Name, settings.Value.DefaultFor(model.Purpose), StringComparison.Ordinal);
 

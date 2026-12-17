@@ -18,9 +18,11 @@ public static class ServerRegistration
         from photos and words about them, imagery_remove_background cuts the subject or the things in boxes out of a
         picture, imagery_enlarge makes a picture 2 to 4 times larger. imagery_search finds among pictures of this machine
         those that words describe or that are like another one, imagery_embed saves the vectors it goes by for a program.
-        imagery_models says which models there are, what for and who uses them, imagery_model_install and
-        imagery_model_remove bring models in and out, imagery_diagnose says whether the server behind answers; start with
-        it when something fails.
+        imagery_history finds how a picture was made from this machine, step by step back to the first one:
+        drawn, edited, cut out or enlarged, with what parameters and from which files.
+        imagery_models says which models there are, what for and who uses them, imagery_model_add puts a model of Hugging
+        Face on that list, imagery_model_install and imagery_model_remove bring models in and out, imagery_diagnose says
+        whether the server behind answers; start with it when something fails.
 
         Everything that takes time is a job: it answers within the wait with the result, or with the running job to read as
         a resource job://imagery/<kind>/<id>; imagery_cancel stops one. Look at the small copies in the answer before you
@@ -28,7 +30,7 @@ public static class ServerRegistration
 
         Every answer is JSON with an ok flag, and a failed call is also flagged isError. When ok is false, read error
         and hint and fix the call instead of retrying it verbatim; type names the failure: arguments, notConfigured,
-        unreachable, unauthorized, forbidden, notInstalled, inUse, conflict, noSpace, tooMany, engine, timeout, interrupted,
+        unreachable, unauthorized, forbidden, notInstalled, inUse, conflict, license, noSpace, tooMany, engine, timeout, interrupted,
         nothingFound, notSaved, notFound, internal.
         """;
 
@@ -50,6 +52,7 @@ public static class ServerRegistration
                 .WithTools<CutoutTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<EnlargementTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<EmbeddingTools>(ToolJson.Options(ImageryToolJson.Default))
+                .WithTools<HistoryTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<JobTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<ModelTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithJobs(ImagerySettings.Name);

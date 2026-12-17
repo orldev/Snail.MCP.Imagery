@@ -7,6 +7,7 @@ using Snail.MCP.Imagery.Domain.Enlargements;
 using Snail.MCP.Imagery.Domain.Models;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Cutouts;
+using Snail.Toolkit.Imagery.History;
 using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.MCP.Imagery.Tools;
@@ -19,9 +20,13 @@ namespace Snail.MCP.Imagery.Tools;
 [JsonSerializable(typeof(SearchResult))]
 [JsonSerializable(typeof(EmbeddingResult))]
 [JsonSerializable(typeof(StoppedJob))]
+[JsonSerializable(typeof(HistoryEntry))]
+[JsonSerializable(typeof(WorkKind?))]
 [JsonSerializable(typeof(ModelList))]
 [JsonSerializable(typeof(ImageryModel))]
 [JsonSerializable(typeof(RemovedModel))]
+[JsonSerializable(typeof(AddedPurpose?))]
+[JsonSerializable(typeof(DateOnly?))]
 [JsonSerializable(typeof(Urgency))]
 [JsonSerializable(typeof(IReadOnlyList<int>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]

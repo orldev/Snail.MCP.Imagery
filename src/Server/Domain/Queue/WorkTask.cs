@@ -11,4 +11,8 @@ internal abstract record WorkTask
 
     /// <summary>Whether <paramref name="other"/> comes of the same request, whatever the server chose for either.</summary>
     public abstract bool IsAskedLike(WorkTask other);
+
+    /// <summary>Whether it takes minutes, so that urgent work is not left to wait for its end.</summary>
+    /// <remarks>A method and not a property: the queue of a running server holds the properties of a task.</remarks>
+    public virtual bool TakesMinutes() => false;
 }

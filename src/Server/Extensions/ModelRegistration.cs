@@ -11,13 +11,22 @@ internal static class ModelRegistration
 {
     extension(IServiceCollection services)
     {
-        /// <summary>The storage of weights, the hub they come from, the registry they are asked for in and the installer.</summary>
+        /// <summary>The storage of weights, the hub they come from, the list of models, the registry they are asked for in and the installer.</summary>
         public IServiceCollection AddModels()
         {
             services.AddSingleton<ModelStorage>();
             services.AddSingleton<IModelStorage>(provider => provider.GetRequiredService<ModelStorage>());
             services.AddSingleton<IModelUsageStore>(provider => provider.GetRequiredService<WorkStore>());
             services.TryAddSingleton<IModelSource, HuggingFaceHub>();
+            services.AddHttpClient<HuggingFaceApi>(http =>
+            {
+                http.BaseAddress = HuggingFaceApi.Address;
+                http.Timeout = HuggingFaceApi.Timeout;
+            });
+            services.TryAddTransient<IModelHub>(provider => provider.GetRequiredService<HuggingFaceApi>());
+            services.AddSingleton<IAddedModelStore, AddedModelStore>();
+            services.AddSingleton<ModelCatalog>();
+            services.AddTransient<ModelAdder>();
             services.AddSingleton<ModelRegistry>();
             services.AddHostedService<Installer>();
 

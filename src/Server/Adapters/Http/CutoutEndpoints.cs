@@ -59,7 +59,7 @@ internal static class CutoutEndpoints
         if (SourcePicture.ProblemOf(source) is { } unfit)
             return unfit.ToResult();
 
-        KnownModel model = ModelCatalog.Find(cutout.Model ?? settings.Value.DefaultFor(CutoutRules.PurposeOf(cutout)))!;
+        KnownModel model = BuiltInModels.Find(cutout.Model ?? settings.Value.DefaultFor(CutoutRules.PurposeOf(cutout)))!;
 
         return Answers.Of(queue.Ask(caller.Name, id, new CutoutTask(cutout, source!), model, uploaded.Paths));
     }

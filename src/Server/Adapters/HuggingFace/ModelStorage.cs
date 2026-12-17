@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Models;
+using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Adapters.HuggingFace;
 
@@ -14,6 +15,8 @@ namespace Snail.Imagery.Server.Adapters.HuggingFace;
 internal sealed class ModelStorage : IModelStorage
 {
     private const string WholeFolder = "/*";
+
+    private const string Prefix = "models--";
 
     private static readonly EnumerationOptions Everywhere = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.None };
 
@@ -45,6 +48,24 @@ internal sealed class ModelStorage : IModelStorage
     public bool HasFilesOf(RepositoryFiles part) => Directory.Exists(FolderOf(part));
 
     /// <inheritdoc/>
+    public DateTimeOffset? ArrivedAt(KnownModel model)
+    {
+        IEnumerable<DirectoryInfo> snapshots = model.Parts.Select(part => new DirectoryInfo(SnapshotOf(part))).Where(snapshot => snapshot.Exists);
+
+        return snapshots.Select(snapshot => (DateTimeOffset?)snapshot.CreationTimeUtc).Max();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<UnlistedModel> Unlisted(IReadOnlyList<KnownModel> models)
+    {
+        HashSet<string> listed = new(models.SelectMany(model => model.Parts).Select(FolderOf), StringComparer.OrdinalIgnoreCase);
+        IEnumerable<DirectoryInfo> others = new DirectoryInfo(Folder).EnumerateDirectories($"{Prefix}*").Where(folder => !listed.Contains(folder.FullName));
+        IEnumerable<UnlistedModel> unlisted = others.Select(folder => new UnlistedModel(RepositoryOf(folder), BytesIn(folder))).Where(model => model.Bytes > 0);
+
+        return [.. unlisted.OrderByDescending(model => model.Bytes)];
+    }
+
+    /// <inheritdoc/>
     public long BytesOf(KnownModel model)
     {
         IEnumerable<FileInfo> files = model.Parts.SelectMany(FilesIn).Select(Target);
@@ -54,6 +75,9 @@ internal sealed class ModelStorage : IModelStorage
 
     /// <inheritdoc/>
     public IReadOnlyList<string> FilesOf(KnownModel model) => PathsOf(model.Parts[0]);
+
+    /// <summary>The folder with the files of <paramref name="model"/> at its revision, its adapter left out.</summary>
+    public string FolderOf(KnownModel model) => SnapshotOf(model.Parts[0]);
 
     /// <summary>The path of the file of <see cref="KnownModel.Adapter"/>; null for a model without one.</summary>
     public string? AdapterOf(KnownModel model) => model.Adapter is { } adapter ? PathsOf(adapter)[0] : null;
@@ -110,7 +134,23 @@ internal sealed class ModelStorage : IModelStorage
     private string SnapshotOf(RepositoryFiles part) => Path.Combine(FolderOf(part), "snapshots", part.Revision);
 
     private string FolderOf(RepositoryFiles part) =>
-        Path.Combine(Folder, $"models--{part.Repository.Replace("/", "--", StringComparison.Ordinal)}");
+        Path.Combine(Folder, $"{Prefix}{part.Repository.Replace("/", "--", StringComparison.Ordinal)}");
+
+    /// <remarks>An owner's name has no two dashes in a row, so the first two part it from the name of the model.</remarks>
+    private static string RepositoryOf(DirectoryInfo folder)
+    {
+        string[] names = folder.Name[Prefix.Length..].Split("--", 2);
+
+        return string.Join('/', names);
+    }
+
+    private static long BytesIn(DirectoryInfo folder)
+    {
+        DirectoryInfo blobs = new(Path.Combine(folder.FullName, "blobs"));
+        IEnumerable<FileInfo> files = blobs.Exists ? blobs.EnumerateFiles("*", Everywhere).Select(Target) : [];
+
+        return files.Where(file => file.Exists).Sum(file => file.Length);
+    }
 
     private static FileInfo Target(FileInfo file) => file.ResolveLinkTarget(returnFinalTarget: true) as FileInfo ?? file;
 }

@@ -19,8 +19,8 @@ internal static class EnlargementRules
         if (!Enum.IsDefined(request.Urgency))
             return Refusals.Arguments("urgency is unknown.", "It is low, normal or high.");
 
-        return request.Model is { } model && ModelCatalog.Find(model, ModelPurpose.Enlarging) is null
-            ? Refusals.Arguments($"There is no model '{model}' that makes pictures larger.", $"Name one of: {ModelCatalog.NamesFor(ModelPurpose.Enlarging)}; or none for the usual one.")
+        return request.Model is { } model && BuiltInModels.Find(model, ModelPurpose.Enlarging) is null
+            ? Refusals.Arguments($"There is no model '{model}' that makes pictures larger.", $"Name one of: {BuiltInModels.NamesFor(ModelPurpose.Enlarging)}; or none for the usual one.")
             : null;
     }
 

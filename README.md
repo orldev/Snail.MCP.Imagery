@@ -21,8 +21,10 @@ Other programs use the server through its C# client,
 | `imagery_enlarge` | makes a picture 2 to 4 times larger |
 | `imagery_search` | finds among the pictures of this machine those that words describe or that are like another one |
 | `imagery_embed` | saves the vectors of pictures and texts in a JSON file, for a program that compares them |
+| `imagery_history` | finds how a picture was made from this machine, step by step from a file, or by words, by what was done and by days |
 | `imagery_cancel` | stops a running job, at the server too |
-| `imagery_models` | lists the models, what each is for and who uses it |
+| `imagery_models` | lists the models, what each is for and who uses it, those nobody needed for a month and weights it does not know |
+| `imagery_model_add` | puts a model of Hugging Face on the list, when products may use it and mflux can run it |
 | `imagery_model_install`, `imagery_model_remove` | download a model to the server and delete it |
 | `imagery_diagnose` | says whether the server answers and how busy it is |
 
@@ -34,6 +36,12 @@ A search and the making of vectors send each picture to the server once: the vec
 change is another, or when the server has another model or revision. The folder cleans itself: every search deletes what nobody has
 looked into for 7 days, and pictures that are gone leave with the next new ones. It may be deleted at any time; do it when a new
 version of the server prepares pictures differently with the same model.
+
+How every picture was drawn, edited, cut out or enlarged is written to `~/.s3l-mcp-imagery/history`, a small file for each work: its model and
+parameters, the files it began with and those it was saved as. A file is known again by its contents after it was moved or renamed, so
+`imagery_history` leads from a picture back to the first one it came from. Searches and vectors are not written down: they make no
+picture. The history never leaves this machine. The newest 10,000 works are kept, about 40 MB; the oldest leave as new ones
+come, and the pictures themselves stay. Any file of the folder, or all of it, may be deleted at any time.
 
 ```bash
 dotnet publish src/Mcp -c Release -r osx-arm64 -p:SnailMcpInstall=true    # ~/.s3l-mcp/Snail.MCP.Imagery/current
@@ -85,9 +93,13 @@ key=$(openssl rand -hex 32); echo "key:  $key"; printf %s "$key" | shasum -a 256
 }
 ```
 
+`Clients` and `Neighbours` are taken over within seconds of saving the file, without a restart: a new key starts to work, a
+removed one stops, and the work of the queue goes on. A file that cannot be used changes nothing: the server keeps the clients
+it had and writes the reason to its log. Every other setting waits for the next start.
+
 | Setting of `Imagery` | What it is | Unless set |
 | --- | --- | --- |
-| `Clients` | who may ask: `Name` and `KeyHash` each, and `CanManageModels` for a key that installs and removes models | none, and the server does not start |
+| `Clients` | who may ask: `Name` and `KeyHash` each, and `CanManageModels` for a key that adds, installs and removes models | none, and the server does not start |
 | `Neighbours` | programs that run the same weights past the server: `Name` and `Models` each | none |
 | `DataFolder` | the queue, the pictures sent and the finished ones | `~/.snail-imagery` |
 | `ProgramsFolder` | the folder of mflux's programs, with `hf` beside them | `~/.local/share/uv/tools/mflux/bin` |
@@ -128,7 +140,9 @@ Every address but `/health` needs `Authorization: Bearer <key>`. A client sees i
 | `DELETE /enlargements/{id}` | removes it, the same way |
 | `POST /embeddings` | turns 1 to 64 pictures into vectors and answers with them: a form with a file `picture` for each, up to 50 MB together, and `request` (JSON, `model`) when the model is not the usual one |
 | `POST /embeddings` | with JSON (`texts`, 1 to 64 of up to 1000 characters, `model`) does the same for words, so that a text finds the pictures it describes |
-| `GET /models` | the models, installed or not: their size, how far an installation is, who uses them |
+| `GET /models` | the models, installed or not: their size, how far an installation is, who uses them, since when nobody does |
+| `GET /models/unlisted` | weights in the cache that are of no model on the list |
+| `POST /models` | puts a model of Hugging Face on the list: JSON with `repository`, and `purpose` and `baseModel` when they are not plain from its page |
 | `GET /models/{name}?wait=50` | one model; holds the answer up to `wait` seconds until its installation ends |
 | `PUT /models/{name}` | downloads it; the same again finds the download under way |
 | `DELETE /models/{name}` | deletes it or stops its download; one others use needs `?evenIfUsed=true` |
@@ -181,6 +195,13 @@ seconds of that the answer is 503 with the type `busy`: ask again, as the C# cli
 Pictures are kept for `KeptFor` after the work is finished and then deleted with it, unless the client removes them
 before. What a client sent is deleted as soon as its work is finished. The server looks every ten minutes.
 
+Work of the urgency `high` goes before the rest. It does not wait for a drawing from photos or an enlargement of a lower urgency
+either: that one is stopped, goes back into the queue and begins anew. It gives way twice at most and is then left to end.
+
+The server keeps no history: a finished drawing is forgotten with its pictures, its prompt too. A client that wants to know later what a
+picture was made of keeps that itself, as `s3l-mcp-imagery` does and `IHistoryStore` of the C# client lets any program do. A picture carries the
+id of its drawing in a text chunk of the PNG and nothing else, so one handed on gives away no words.
+
 An error is always `{"error": …, "hint": …, "type": …}`. The queue survives a restart: work that was in the middle
 is done again, and given up after three interruptions. Prompts and pictures are never written to the log.
 
@@ -199,6 +220,17 @@ is done again, and given up after three interruptions. Prompts and pictures are 
 
 A model has to be installed before it is used, the default ones too: `PUT /models/birefnet`.
 
+More models that draw from words or photos can be added while the server runs, with `imagery_model_add` or `POST /models`, and are then
+installed like the others. The server asks Hugging Face and takes a model when
+
+- its license is open to products, and so is that of the model it was made from;
+- it is of a family mflux 0.24 knows, itself or made from one: FLUX.2 klein 4B and its base, Z-Image and Turbo, Qwen-Image, Qwen-Image-Edit,
+  ERNIE-Image and Turbo, MOSS-Image, Boogu-Image Turbo, Ming-Image Design;
+- it is whole, with every folder of its family, and not packed for another program. Adapters (LoRA) cannot be added.
+
+It stays at the revision it was added at. A family mflux learns later is a line in `ModelFamilies`; models that cut out, enlarge or make
+vectors need code of their own. An added model leaves the list when it is removed.
+
 Drawing from photos is slow and large: on an M5 Pro with 64 GB one picture of a megapixel from one photo took 5 minutes and
 16 seconds and 63 GB at its peak. Nothing else of the queue is done meanwhile, and more photos and more pixels take longer.
 
@@ -211,11 +243,12 @@ megapixels 3.3 seconds, with 0.7 GB for the small ones. One text took 0.4 second
 The weights lie in the Hugging Face cache of the Mac, which other programs use too. The server sees who draws through
 it; the programs that take the files past it have to be named in `Neighbours`. A model is not removed while work
 waits for it. It takes `evenIfUsed` when a neighbour runs it, when another client used it within 30 days, or when it is
-a default one. Nothing is ever removed by itself.
+a default one. Nothing is ever removed by itself: `unusedSince` marks an installed model nobody needed for 30 days, never a default
+one or one a neighbour runs, and a person decides.
 
 Downloading and deleting is done by `hf`, the program of Hugging Face that comes with mflux: models share files in the
 cache, and it knows which are still needed. The catalog holds each model to one revision. For those that draw
-or enlarge it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `ModelCatalog` before updating.
+or enlarge it is the one mflux 0.24 asks for, so a new version of mflux is a reason to look at `BuiltInModels` and `ModelFamilies` before updating.
 
 Cutting out runs in a process of its own, `snail-imagery-server cut <folder>`, which the server starts for each cutout:
 a network takes more than 10 GB for a few seconds, and only the end of a process gives all of it back. Each batch of
@@ -233,7 +266,7 @@ SQLite, SkiaSharp, mflux, `hf` and ONNX Runtime. A new kind of work brings a `Wo
 registration in `Extensions`; the queue and its worker do not change.
 
 The MCP server has the same layers: the methods of `Tools` only pass a call on, `Application` checks it and does the work,
-with the disk and the cache of vectors as interfaces in `Ports`, and `Adapters` hold both. Work that takes time is a
+with the disk, the history and the cache of vectors as interfaces in `Ports`, and `Adapters` hold both. Work that takes time is a
 `JobWork`, checked before its job begins.
 
 `benchmarks` measures what a search costs on this machine and what a tool costs without the network; the numbers to compare

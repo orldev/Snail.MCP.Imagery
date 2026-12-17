@@ -4,7 +4,9 @@ using Snail.Imagery.Server.Adapters.Mflux;
 using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Drawings;
 using Snail.Imagery.Server.Domain.Enlargements;
+using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
+using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Tests.Mflux;
 
@@ -103,6 +105,20 @@ public sealed class MfluxEngineTests : IDisposable
         Assert.Equal("z-image-turbo", (await File.ReadAllTextAsync(Path.Combine(_pictures, "model"))).Trim());
     }
 
+    /// <summary>mflux does not know the model, so it is told where the weights are and whose they are like.</summary>
+    [Fact]
+    public async Task Draw_WithAModelMadeFromAnother_TellsMfluxBoth()
+    {
+        _folder.WriteProgram("mflux-generate-flux2-edit", """printf '%s\n' "$@" > told""");
+        KnownModel model = new AddedModel("klein-4bit", "flux2-klein-base-4b", "a/klein-4bit", "r", "MIT", ModelPurpose.Editing, 1).Known()!;
+
+        await Engine().DrawAsync(Task("a lemon", 3) with { Model = model, Photos = ["/p/photo-1.png"] }, _pictures, CancellationToken.None);
+
+        Assert.Equal(
+            $"--model {_folder.Models}/models--a--klein-4bit/snapshots/r --base-model flux2-klein-base-4b --quantize 8 --steps 4 --width 640 --height 256 --prompt-file prompt.txt --output drawn.png --no-exif --guidance 4 --image-paths /p/photo-1.png --seed 3",
+            string.Join(' ', await File.ReadAllLinesAsync(Path.Combine(_pictures, "told"))));
+    }
+
     /// <summary>Without its adapter and its guidance the model would draw mud in eight steps.</summary>
     [Fact]
     public async Task Draw_FromPhotos_GivesMfluxThePhotosAndTheAdapter()
@@ -164,7 +180,7 @@ public sealed class MfluxEngineTests : IDisposable
 
     private MfluxEngine Engine(string script)
     {
-        _folder.WriteProgram(MfluxPresets.Of(ServerFolder.Flux.Name)!.Program, script);
+        _folder.WriteProgram(MfluxPresets.Of(ServerFolder.Flux)!.Program, script);
 
         return Engine();
     }

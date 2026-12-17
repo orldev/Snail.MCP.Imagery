@@ -52,6 +52,12 @@ internal sealed record KnownModel
     /// <summary>How many numbers its vectors have; null for a model that makes none.</summary>
     public int? Dimensions { get; init; }
 
+    /// <summary>The name of the family it was made from, which tells mflux how to run it; null when mflux knows the model itself.</summary>
+    public string? Family { get; init; }
+
+    /// <summary>Whether somebody put it on the list of a running server.</summary>
+    public bool IsAdded { get; init; }
+
     /// <summary>Whether it takes the whole memory of the Mac, so that not even embeddings are made beside it.</summary>
     public bool IsMemoryFilling { get; init; }
 }

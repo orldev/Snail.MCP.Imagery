@@ -1,6 +1,7 @@
 using Snail.MCP.Imagery.Application.Ports;
 using Snail.MCP.Imagery.Domain;
 using Snail.MCP.Imagery.Domain.Enlargements;
+using Snail.MCP.Imagery.Domain.History;
 using Snail.Sdk.Mcp.Hosting.Answers;
 using Snail.Sdk.Mcp.Hosting.Jobs;
 using Snail.Toolkit.Imagery;
@@ -10,8 +11,9 @@ namespace Snail.MCP.Imagery.Application.Enlargements;
 
 /// <summary>Makes pictures of this machine larger on the Imagery server.</summary>
 /// <param name="files">The files of this machine.</param>
+/// <param name="history">Told which file an enlargement began with and which it was saved as.</param>
 /// <param name="imagery">The Imagery server; null when none is set.</param>
-public sealed class EnlargementJobs(ILocalFiles files, IImageryClient? imagery = null)
+public sealed class EnlargementJobs(ILocalFiles files, IWorkHistory history, IImageryClient? imagery = null)
 {
     /// <summary>The enlarging, or what is wrong with its parameters.</summary>
     public Answer<JobWork<EnlargementResult>> Of(EnlargementParameters parameters)
@@ -47,6 +49,7 @@ public sealed class EnlargementJobs(ILocalFiles files, IImageryClient? imagery =
             if (report.Failure is { } failure)
                 return Refusals.Of(failure);
 
+            history.AddSources(report.Id, [WorkFile.Of(1, parameters.Picture, small.Span)]);
             progress.Report(WorkStages.Saving);
             byte[]? preview = await enlargements.ReadPictureAsync(report.Id, PictureVariant.Preview, cancellationToken);
             byte[]? large = await enlargements.ReadPictureAsync(report.Id, PictureVariant.Original, cancellationToken);
@@ -59,6 +62,7 @@ public sealed class EnlargementJobs(ILocalFiles files, IImageryClient? imagery =
             if (!written.TryGet(out string? place))
                 return Refusals.Unsaved($"The larger picture cannot be saved: {written.Error}", "Name a file in a folder this machine can write to.");
 
+            history.AddFile(report.Id, WorkFile.Of(1, place, large));
             previews.Add(preview);
             await ServerCleanup.DropAsync(token => enlargements.TryRemoveAsync(report.Id, token), cancellationToken);
             double seconds = ServerCleanup.SecondsBetween(report.StartedAt, report.EndedAt);

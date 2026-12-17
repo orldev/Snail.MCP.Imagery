@@ -2,9 +2,9 @@ using Snail.Toolkit.Imagery.Models;
 
 namespace Snail.Imagery.Server.Domain.Models;
 
-/// <summary>The models this server knows how to run, installed or not.</summary>
+/// <summary>The models the server was built with.</summary>
 /// <remarks>Open licenses alone: what the server makes goes into products. That rules out RMBG-2.0.</remarks>
-internal static class ModelCatalog
+internal static class BuiltInModels
 {
     /// <summary>The folders of a repository mflux reads; the rest are pictures and the same weights once more in one file.</summary>
     private static readonly IReadOnlyList<string> Diffusers = ["text_encoder/*", "tokenizer/*", "transformer/*", "vae/*"];

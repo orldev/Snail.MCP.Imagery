@@ -1,5 +1,5 @@
+using Snail.Imagery.Server.Application.Models;
 using Snail.Imagery.Server.Domain;
-using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
 using Snail.Toolkit.Imagery.Drawings;
 using Snail.Toolkit.Imagery.Models;
@@ -9,8 +9,8 @@ namespace Snail.Imagery.Server.Application.Drawings;
 /// <summary>What a request has to be to be drawn.</summary>
 internal static class DrawingRules
 {
-    /// <summary>Why <paramref name="request"/> cannot be drawn by a model for <paramref name="purpose"/> as it is written; null when it can.</summary>
-    public static ImageryRefusal? ProblemOf(DrawingRequest request, ModelPurpose purpose)
+    /// <summary>Why <paramref name="request"/> cannot be drawn by a model of <paramref name="catalog"/> for <paramref name="purpose"/> as it is written; null when it can.</summary>
+    public static ImageryRefusal? ProblemOf(DrawingRequest request, ModelPurpose purpose, ModelCatalog catalog)
     {
         if (string.IsNullOrWhiteSpace(request.Prompt))
             return Refusals.Arguments("prompt is empty.", "Say in words what to draw.");
@@ -18,10 +18,10 @@ internal static class DrawingRules
         if (request.Prompt.Length > DrawingLimits.MaxPromptLength)
             return Refusals.Arguments($"prompt is {request.Prompt.Length} characters long; the most is {DrawingLimits.MaxPromptLength}.");
 
-        if (request.Model is { } model && ModelCatalog.Find(model, purpose) is null)
+        if (request.Model is { } model && catalog.Find(model, purpose) is null)
             return Refusals.Arguments(
                 purpose == ModelPurpose.Editing ? $"There is no model '{model}' that draws from photos." : $"There is no model '{model}' that draws from words alone.",
-                $"Name one of: {ModelCatalog.NamesFor(purpose)}; or none for the usual one.");
+                $"Name one of: {catalog.NamesFor(purpose)}; or none for the usual one.");
 
         if (!Enum.IsDefined(request.Urgency))
             return Refusals.Arguments("urgency is unknown.", "It is low, normal or high.");

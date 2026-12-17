@@ -40,8 +40,8 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
 
         foreach ((string setting, ModelPurpose purpose) in Defaults)
         {
-            if (ModelCatalog.Find(settings.DefaultFor(purpose), purpose) is null)
-                yield return $"{NameOf(setting)} is '{settings.DefaultFor(purpose)}'; it is one of: {ModelCatalog.NamesFor(purpose)}.";
+            if (BuiltInModels.Find(settings.DefaultFor(purpose), purpose) is null)
+                yield return $"{NameOf(setting)} is '{settings.DefaultFor(purpose)}'; it is one of: {BuiltInModels.NamesFor(purpose)}.";
         }
 
         if (settings.WorkTimeout <= TimeSpan.Zero || settings.WorkTimeout > TimeSpan.FromDays(1))
@@ -71,8 +71,8 @@ internal sealed class ServerSettingsValidation : IValidateOptions<ServerSettings
         if (neighbours.Any(neighbour => string.IsNullOrWhiteSpace(neighbour.Name)))
             yield return $"{NameOf(nameof(ServerSettings.Neighbours))} holds a program without a {nameof(NeighbourSettings.Name)}.";
 
-        foreach (string model in neighbours.SelectMany(neighbour => neighbour.Models).Where(model => ModelCatalog.Find(model) is null))
-            yield return $"{NameOf(nameof(ServerSettings.Neighbours))} names the model '{model}'; it is one of: {ModelCatalog.Names}.";
+        foreach (string model in neighbours.SelectMany(neighbour => neighbour.Models).Where(model => BuiltInModels.Find(model) is null))
+            yield return $"{NameOf(nameof(ServerSettings.Neighbours))} names the model '{model}'; it is one of: {BuiltInModels.Names}.";
     }
 
     private static IEnumerable<string> ProblemsOf(List<ClientSettings> clients)

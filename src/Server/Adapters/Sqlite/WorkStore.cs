@@ -1,22 +1,17 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Ports;
-using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain.Models;
 using Snail.Imagery.Server.Domain.Queue;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Adapters.Sqlite;
 
-/// <summary>The queue of work and the installations of models in an SQLite file, so they survive a restart.</summary>
-/// <remarks>One connection under one lock: every call touches a handful of rows, and there is one server per file.</remarks>
-internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
+/// <summary>The queue of work, the uses of models and their installations in the SQLite file.</summary>
+internal sealed class WorkStore : IWorkStore, IModelUsageStore
 {
     private const string Schema =
         """
-        PRAGMA journal_mode = WAL;
-        PRAGMA synchronous = NORMAL;
         CREATE TABLE IF NOT EXISTS works (
             number        INTEGER PRIMARY KEY AUTOINCREMENT,
             id            TEXT    NOT NULL UNIQUE,
@@ -63,29 +58,21 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
 
     private readonly TaskJson _tasks;
 
-    private readonly SqliteConnection _connection;
+    private readonly Database _database;
 
-    private readonly Lock _gate = new();
-
-    /// <summary>Opens the file in the data folder, made when it is not there.</summary>
-    public WorkStore(IOptions<ServerSettings> settings, TaskJson tasks)
+    /// <summary>Opens the tables, made when they are not there.</summary>
+    public WorkStore(Database database, TaskJson tasks)
     {
+        _database = database;
         _tasks = tasks;
-        string folder = ServerSettings.Resolved(settings.Value.DataFolder);
+        _database.Change(Schema);
 
-        Directory.CreateDirectory(folder);
-        SqliteConnectionStringBuilder address = new() { DataSource = Path.Combine(folder, "drawings.db"), Pooling = false };
-
-        _connection = new SqliteConnection(address.ToString());
-        _connection.Open();
-        Change(Schema);
-
-        if (Count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'drawings'") > 0)
-            Change(Succession);
+        if (_database.Count("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'drawings'") > 0)
+            _database.Change(Succession);
     }
 
     /// <inheritdoc/>
-    public void Add(Work work) => Change(
+    public void Add(Work work) => _database.Change(
         """
         INSERT OR IGNORE INTO works (id, client, task, state, urgency, model, asked_at)
         VALUES ($id, $client, $task, $state, $urgency, $model, $asked_at)
@@ -100,11 +87,11 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
 
     /// <inheritdoc/>
     public Work? Find(Guid id) =>
-        Read($"SELECT {Columns} FROM works WHERE id = $id", WorkOf, ("$id", KeyOf(id))).FirstOrDefault();
+        _database.Read($"SELECT {Columns} FROM works WHERE id = $id", WorkOf, ("$id", KeyOf(id))).FirstOrDefault();
 
     /// <inheritdoc/>
     public Work? TakeNext(DateTimeOffset now) =>
-        Read(
+        _database.Read(
             $"""
             UPDATE works SET state = {(int)WorkState.Running}, started_at = $now
             WHERE number = (SELECT number FROM works WHERE state = {(int)WorkState.Waiting} ORDER BY urgency DESC, number LIMIT 1)
@@ -114,7 +101,7 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
             ("$now", now.ToUnixTimeMilliseconds())).FirstOrDefault();
 
     /// <inheritdoc/>
-    public void Finish(Guid id, WorkResult result, DateTimeOffset endedAt, DateTimeOffset keptUntil) => Change(
+    public void Finish(Guid id, WorkResult result, DateTimeOffset endedAt, DateTimeOffset keptUntil) => _database.Change(
         "UPDATE works SET state = $state, outcome = $outcome, ended_at = $ended_at, kept_until = $kept_until WHERE id = $id",
         ("$id", KeyOf(id)),
         ("$state", (int)(result.Failure is null ? WorkState.Done : WorkState.Failed)),
@@ -123,25 +110,25 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
         ("$kept_until", keptUntil.ToUnixTimeMilliseconds()));
 
     /// <inheritdoc/>
-    public void PutBack(Guid id) => Change(
+    public void PutBack(Guid id) => _database.Change(
         $"UPDATE works SET state = {(int)WorkState.Waiting}, started_at = NULL WHERE id = $id",
         ("$id", KeyOf(id)));
 
     /// <inheritdoc/>
     public IReadOnlyList<(Guid Id, int Interruptions)> CountInterrupted() =>
-        Read(
+        _database.Read(
             $"UPDATE works SET interruptions = interruptions + 1 WHERE state = {(int)WorkState.Running} RETURNING id, interruptions",
             row => (Guid.Parse(row.GetString(0)), row.GetInt32(1)));
 
     /// <inheritdoc/>
-    public void Remove(Guid id) => Change("DELETE FROM works WHERE id = $id", ("$id", KeyOf(id)));
+    public void Remove(Guid id) => _database.Change("DELETE FROM works WHERE id = $id", ("$id", KeyOf(id)));
 
     /// <inheritdoc/>
     public IReadOnlyList<Guid> Expired(DateTimeOffset now) =>
-        Read("SELECT id FROM works WHERE kept_until <= $now", row => Guid.Parse(row.GetString(0)), ("$now", now.ToUnixTimeMilliseconds()));
+        _database.Read("SELECT id FROM works WHERE kept_until <= $now", row => Guid.Parse(row.GetString(0)), ("$now", now.ToUnixTimeMilliseconds()));
 
     /// <inheritdoc/>
-    public int CountAhead(Guid id) => Count(
+    public int CountAhead(Guid id) => _database.Count(
         $"""
         SELECT COUNT(*) FROM works other, works this
         WHERE this.id = $id AND this.state = {(int)WorkState.Waiting} AND other.id <> this.id
@@ -153,17 +140,17 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
 
     /// <inheritdoc/>
     public int CountUnfinished(string client) =>
-        Count($"SELECT COUNT(*) FROM works WHERE client = $client AND state <= {(int)WorkState.Running}", ("$client", client));
+        _database.Count($"SELECT COUNT(*) FROM works WHERE client = $client AND state <= {(int)WorkState.Running}", ("$client", client));
 
     /// <inheritdoc/>
     public int CountUnfinishedWith(string model) =>
-        Count($"SELECT COUNT(*) FROM works WHERE model = $model AND state <= {(int)WorkState.Running}", ("$model", model));
+        _database.Count($"SELECT COUNT(*) FROM works WHERE model = $model AND state <= {(int)WorkState.Running}", ("$model", model));
 
     /// <inheritdoc/>
-    public int CountIn(WorkState state) => Count("SELECT COUNT(*) FROM works WHERE state = $state", ("$state", (int)state));
+    public int CountIn(WorkState state) => _database.Count("SELECT COUNT(*) FROM works WHERE state = $state", ("$state", (int)state));
 
     /// <inheritdoc/>
-    public void RecordUse(ModelUse use) => Change(
+    public void RecordUse(ModelUse use) => _database.Change(
         """
         INSERT INTO model_uses (model, client, last_used_at) VALUES ($model, $client, $at)
         ON CONFLICT (model, client) DO UPDATE SET last_used_at = excluded.last_used_at
@@ -174,10 +161,10 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
 
     /// <inheritdoc/>
     public IReadOnlyList<ModelUse> ModelUses() =>
-        Read("SELECT model, client, last_used_at FROM model_uses", row => new ModelUse(row.GetString(0), row.GetString(1), DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(2))));
+        _database.Read("SELECT model, client, last_used_at FROM model_uses", row => new ModelUse(row.GetString(0), row.GetString(1), DateTimeOffset.FromUnixTimeMilliseconds(row.GetInt64(2))));
 
     /// <inheritdoc/>
-    public void AddInstallation(Installation installation) => Change(
+    public void AddInstallation(Installation installation) => _database.Change(
         "INSERT OR REPLACE INTO installations (model, client, asked_at) VALUES ($model, $client, $at)",
         ("$model", installation.Model),
         ("$client", installation.Client),
@@ -185,64 +172,16 @@ internal sealed class WorkStore : IWorkStore, IModelUsageStore, IDisposable
 
     /// <inheritdoc/>
     public IReadOnlyList<Installation> Installations() =>
-        Read("SELECT model, client, asked_at, failure FROM installations ORDER BY asked_at, model", InstallationOf);
+        _database.Read("SELECT model, client, asked_at, failure FROM installations ORDER BY asked_at, model", InstallationOf);
 
     /// <inheritdoc/>
-    public void FailInstallation(string model, ImageryRefusal failure) => Change(
+    public void FailInstallation(string model, ImageryRefusal failure) => _database.Change(
         "UPDATE installations SET failure = $failure WHERE model = $model",
         ("$model", model),
         ("$failure", JsonSerializer.Serialize(failure, ServerJson.Default.ImageryRefusal)));
 
     /// <inheritdoc/>
-    public void RemoveInstallation(string model) => Change("DELETE FROM installations WHERE model = $model", ("$model", model));
-
-    /// <inheritdoc/>
-    public void Dispose() => _connection.Dispose();
-
-    private void Change(string sql, params ReadOnlySpan<(string Name, object Value)> values)
-    {
-        lock (_gate)
-        {
-            using SqliteCommand command = CommandOf(sql, values);
-            command.ExecuteNonQuery();
-        }
-    }
-
-    private int Count(string sql, params ReadOnlySpan<(string Name, object Value)> values)
-    {
-        lock (_gate)
-        {
-            using SqliteCommand command = CommandOf(sql, values);
-
-            return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
-        }
-    }
-
-    private List<T> Read<T>(string sql, Func<SqliteDataReader, T> shape, params ReadOnlySpan<(string Name, object Value)> values)
-    {
-        lock (_gate)
-        {
-            using SqliteCommand command = CommandOf(sql, values);
-            using SqliteDataReader reader = command.ExecuteReader();
-            List<T> rows = [];
-
-            while (reader.Read())
-                rows.Add(shape(reader));
-
-            return rows;
-        }
-    }
-
-    private SqliteCommand CommandOf(string sql, ReadOnlySpan<(string Name, object Value)> values)
-    {
-        SqliteCommand command = _connection.CreateCommand();
-        command.CommandText = sql;
-
-        foreach ((string name, object value) in values)
-            command.Parameters.AddWithValue(name, value);
-
-        return command;
-    }
+    public void RemoveInstallation(string model) => _database.Change("DELETE FROM installations WHERE model = $model", ("$model", model));
 
     private Work WorkOf(SqliteDataReader row) => new()
     {

@@ -29,6 +29,9 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
     /// <summary>What brings the weights; the test's own, or hf in the folder's programs when null.</summary>
     public IModelSource? Weights { get; init; }
 
+    /// <summary>What says which models are published; huggingface.co when null.</summary>
+    public IModelHub? Hub { get; init; }
+
     /// <summary>What cuts; the real one over the folder's networks when null.</summary>
     public ICutoutEngine? CutoutEngine { get; init; }
 
@@ -76,6 +79,9 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
         if (Time is not null)
             builder.ConfigureServices(services => services.AddSingleton(Time));
 
+        if (Hub is not null)
+            builder.ConfigureServices(services => services.AddSingleton(Hub));
+
         if (Weights is not null)
             builder.ConfigureServices(services => services.AddSingleton(Weights));
 
@@ -88,5 +94,6 @@ internal sealed class HostedServer(ServerFolder folder, IDrawingEngine engine, p
         }
     }
 
-    private static string HashOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+    /// <summary>What the settings hold of a key.</summary>
+    public static string HashOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 }

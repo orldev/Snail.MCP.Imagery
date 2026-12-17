@@ -5,6 +5,7 @@
     { "type": "CutoutTools", "slug": "cutouts", "title": "Cutouts" },
     { "type": "EnlargementTools", "slug": "enlargements", "title": "Enlargements" },
     { "type": "EmbeddingTools", "slug": "search", "title": "Search and vectors" },
+    { "type": "HistoryTools", "slug": "history", "title": "History" },
     { "type": "JobTools", "slug": "jobs", "title": "Jobs" },
     { "type": "ModelTools", "slug": "models", "title": "Models" }
   ]

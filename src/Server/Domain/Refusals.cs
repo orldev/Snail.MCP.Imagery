@@ -1,4 +1,3 @@
-using Snail.Imagery.Server.Domain.Models;
 using Snail.Toolkit.Imagery;
 
 namespace Snail.Imagery.Server.Domain;
@@ -25,13 +24,13 @@ internal static class Refusals
     public static ImageryRefusal NoLargerPicture { get; } = new("The enlargement has no picture.", "It has one once its report says it is enlarged.", RefusalTypes.NotFound);
 
     /// <summary>No such address.</summary>
-    public static ImageryRefusal NoAddress { get; } = new("The server has no such address.", "The addresses are /drawings/{id}, /cutouts/{id}, /enlargements/{id}, /embeddings, /models, /models/{name}, /status and /health.", RefusalTypes.Arguments);
+    public static ImageryRefusal NoAddress { get; } = new("The server has no such address.", "The addresses are /drawings/{id}, /cutouts/{id}, /enlargements/{id}, /embeddings, /models, /models/unlisted, /models/{name}, /status and /health.", RefusalTypes.Arguments);
 
     /// <summary>The key is missing or unknown.</summary>
     public static ImageryRefusal NoKey { get; } = new("The key is missing or unknown.", "Send the key the server gave this client: Authorization: Bearer <key>.", RefusalTypes.Unauthorized);
 
     /// <summary>The key is known and may not touch the models.</summary>
-    public static ImageryRefusal NoModelManagement { get; } = new("This key may not install or remove models.", "Use a key whose client has CanManageModels set in the server's settings.", RefusalTypes.Forbidden);
+    public static ImageryRefusal NoModelManagement { get; } = new("This key may not add, install or remove models.", "Use a key whose client has CanManageModels set in the server's settings.", RefusalTypes.Forbidden);
 
     /// <summary>A picture whose file begins well and breaks off.</summary>
     public static ImageryRefusal Damaged { get; } = new("The picture is damaged: it cannot be decoded to its end.", "Send a whole PNG, JPEG or WebP file.", RefusalTypes.Arguments);
@@ -43,7 +42,9 @@ internal static class Refusals
     public static ImageryRefusal Unforeseen { get; } = new("The server failed in a way it did not foresee.", "Its log says what happened.", RefusalTypes.Internal);
 
     /// <summary>No such model, installed or not.</summary>
-    public static ImageryRefusal NoModel(string name) => new($"There is no model '{name}'.", $"The server knows: {ModelCatalog.Names}.", RefusalTypes.NotFound);
+    /// <param name="name">The name somebody gave.</param>
+    /// <param name="known">The names there are.</param>
+    public static ImageryRefusal NoModel(string name, string known) => new($"There is no model '{name}'.", $"The server knows: {known}.", RefusalTypes.NotFound);
 
     /// <summary>The model is known and its weights are not here.</summary>
     public static ImageryRefusal NotInstalled(string name) =>

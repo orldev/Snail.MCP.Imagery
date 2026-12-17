@@ -78,7 +78,7 @@ internal static class EmbeddingEndpoints
         return AnswerOf(await queue.EmbedAsync(caller.Name, ModelFor(sent.Request.Model, settings), arrived, cancellationToken));
     }
 
-    private static KnownModel ModelFor(string? name, ServerSettings settings) => ModelCatalog.Find(name ?? settings.DefaultFor(ModelPurpose.Embedding))!;
+    private static KnownModel ModelFor(string? name, ServerSettings settings) => BuiltInModels.Find(name ?? settings.DefaultFor(ModelPurpose.Embedding))!;
 
     private static IResult AnswerOf(EmbeddingAnswer answer) =>
         answer.Report is null ? answer.Refusal!.ToResult() : TypedResults.Json(answer.Report, ServerJson.Default.EmbeddingReport);
