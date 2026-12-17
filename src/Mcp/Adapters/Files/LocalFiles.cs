@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Snail.MCP.Imagery.Application;
 using Snail.MCP.Imagery.Application.Ports;
+using Snail.MCP.Imagery.Domain.Batches;
 using Snail.MCP.Imagery.Domain.Embeddings;
 using Snail.Sdk.Mcp.Hosting.Answers;
 using Snail.Toolkit.Imagery;
@@ -33,23 +34,29 @@ public sealed class LocalFiles : ILocalFiles
         if (!Path.IsPathFullyQualified(file) || !isNamed)
             return Refusals.Arguments($"file is '{file}'; it is the absolute path of a {extension} file.", $"Send a path such as /Users/me/pictures/lemon{extension}.");
 
-        try
-        {
-            string folder = Directory.CreateDirectory(Path.GetDirectoryName(file)!).FullName;
-            string trial = Path.Combine(folder, $".{Guid.NewGuid():N}");
-            using FileStream tried = new(trial, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose);
+        return Try(Path.GetDirectoryName(file)!) is { } reason
+            ? Refusals.Arguments($"Nothing can be saved as '{file}': {reason}", WritableFolder)
+            : null;
+    }
 
-            return null;
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-        {
-            return Refusals.Arguments($"Nothing can be saved as '{file}': {failure.Message}", WritableFolder);
-        }
+    /// <inheritdoc/>
+    public AnswerFailure? ProblemOfFolder(string folder)
+    {
+        if (!Path.IsPathFullyQualified(folder))
+            return Refusals.Arguments($"folder is '{folder}'; it is the absolute path of a folder.", "Send a path such as /Users/me/pictures/cut.");
+
+        return Try(folder) is { } reason
+            ? Refusals.Arguments($"Nothing can be saved in '{folder}': {reason}", "Name a folder this machine can write to.")
+            : null;
     }
 
     /// <inheritdoc/>
     public Answer<IReadOnlyList<string>> Find(IReadOnlyList<string> paths, string? excluded, CancellationToken cancellationToken) =>
         PictureSet.Of(paths, excluded, cancellationToken);
+
+    /// <inheritdoc/>
+    public Answer<IReadOnlyList<PlacedPicture>> Place(IReadOnlyList<string> paths, string folder, CancellationToken cancellationToken) =>
+        PictureSet.Placed(paths, folder, cancellationToken);
 
     /// <inheritdoc/>
     public FileVersion? VersionOf(string file)
@@ -88,4 +95,20 @@ public sealed class LocalFiles : ILocalFiles
     /// <inheritdoc/>
     public Task<Answer<string>> SaveAsync(string file, VectorFile vectors, CancellationToken cancellationToken) =>
         SaveAsync(file, JsonSerializer.SerializeToUtf8Bytes(vectors, VectorFileJson.Default.VectorFile), cancellationToken);
+
+    /// <summary>Makes the folder and tries it with an empty file; why it takes none, or null when it does.</summary>
+    private static string? Try(string folder)
+    {
+        try
+        {
+            string trial = Path.Combine(Directory.CreateDirectory(folder).FullName, $".{Guid.NewGuid():N}");
+            using FileStream tried = new(trial, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose);
+
+            return null;
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return failure.Message;
+        }
+    }
 }

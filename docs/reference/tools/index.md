@@ -1,6 +1,6 @@
 # Tools
 
-13 tools in 8 families.
+16 tools in 9 families.
 The names, descriptions and schemas are generated from the server itself, so they are exactly what the model receives in `tools/list`.
 
 | Tool | Family | What it does |
@@ -10,6 +10,9 @@ The names, descriptions and schemas are generated from the server itself, so the
 | [`imagery_edit`](pictures.md#imagery_edit) | Pictures | Draw pictures from photos and words about them on the Imagery server: change what is in a photo, put it in another place or style, or bring the things of up … |
 | [`imagery_remove_background`](cutouts.md#imagery_remove_background) | Cutouts | Cut things out of a picture on this machine: take the background away and save what is left as a PNG on transparency, as large as the picture. |
 | [`imagery_enlarge`](enlargements.md#imagery_enlarge) | Enlargements | Make a picture of this machine 2 to 4 times larger on the Imagery server, its details drawn sharper by a model, and save it as a PNG. |
+| [`imagery_generate_batch`](batches.md#imagery_generate_batch) | Batches | Draw many pictures, each from a prompt of its own, in one call, and save them as PNG in one folder under the names given. |
+| [`imagery_remove_background_batch`](batches.md#imagery_remove_background_batch) | Batches | Cut the subject out of many pictures of this machine in one call: names files or whole folders and saves each subject as a PNG on transparency in one folder,… |
+| [`imagery_enlarge_batch`](batches.md#imagery_enlarge_batch) | Batches | Make many pictures of this machine 2 to 4 times larger in one call: names files or whole folders and saves the larger ones as PNG in one folder. |
 | [`imagery_search`](search.md#imagery_search) | Search and vectors | Find pictures on this machine by what they show: those that words describe, or those like another picture. |
 | [`imagery_embed`](search.md#imagery_embed) | Search and vectors | Turn pictures of this machine and texts into vectors and save them in one JSON file, for a program that groups pictures or searches among them; to find a pic… |
 | [`imagery_history`](history.md#imagery_history) | History | Find how pictures were made from this machine: drawn, edited, cut out of their background or enlarged. |

@@ -4,6 +4,7 @@
     { "type": "PictureTools", "slug": "pictures", "title": "Pictures" },
     { "type": "CutoutTools", "slug": "cutouts", "title": "Cutouts" },
     { "type": "EnlargementTools", "slug": "enlargements", "title": "Enlargements" },
+    { "type": "BatchTools", "slug": "batches", "title": "Batches" },
     { "type": "EmbeddingTools", "slug": "search", "title": "Search and vectors" },
     { "type": "HistoryTools", "slug": "history", "title": "History" },
     { "type": "JobTools", "slug": "jobs", "title": "Jobs" },

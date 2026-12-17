@@ -27,8 +27,8 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
         Assert.Empty(ToolGuards.Problems(listed.Select(tool => tool.ProtocolTool)));
         Assert.Equal(
             [
-                "imagery_cancel", "imagery_diagnose", "imagery_edit", "imagery_embed", "imagery_enlarge", "imagery_generate", "imagery_history",
-                "imagery_model_add", "imagery_model_install", "imagery_model_remove", "imagery_models", "imagery_remove_background", "imagery_search"
+                "imagery_cancel", "imagery_diagnose", "imagery_edit", "imagery_embed", "imagery_enlarge", "imagery_enlarge_batch", "imagery_generate", "imagery_generate_batch", "imagery_history",
+                "imagery_model_add", "imagery_model_install", "imagery_model_remove", "imagery_models", "imagery_remove_background", "imagery_remove_background_batch", "imagery_search"
             ],
             listed.Select(tool => tool.Name).Order(StringComparer.Ordinal));
     }
@@ -90,6 +90,9 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
     [InlineData("imagery_edit")]
     [InlineData("imagery_remove_background")]
     [InlineData("imagery_enlarge")]
+    [InlineData("imagery_remove_background_batch")]
+    [InlineData("imagery_enlarge_batch")]
+    [InlineData("imagery_generate_batch")]
     [InlineData("imagery_search")]
     [InlineData("imagery_embed")]
     [InlineData("imagery_model_add")]
@@ -99,7 +102,7 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
     {
         await using McpClient client = await ImageryServerProgram.UnconnectedAsync();
 
-        CallToolResult refused = await client.CallToolAsync(tool, Asking("a lemon", "/tmp/never.png", ("name", "z-image-turbo"), ("repository", "a/b"), ("picture", "/tmp/none.png"), ("photos", Array.Empty<string>()), ("pictures", Array.Empty<string>())));
+        CallToolResult refused = await client.CallToolAsync(tool, Asking("a lemon", "/tmp/never.png", ("name", "z-image-turbo"), ("repository", "a/b"), ("picture", "/tmp/none.png"), ("photos", Array.Empty<string>()), ("pictures", Array.Empty<string>()), ("folder", "/tmp/never"), ("drawings", Array.Empty<object>())));
 
         Assert.Equal("notConfigured", refused.Type());
     }

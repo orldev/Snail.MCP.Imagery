@@ -4,6 +4,7 @@ using Snail.MCP.Imagery.Adapters.Cache;
 using Snail.MCP.Imagery.Adapters.Files;
 using Snail.MCP.Imagery.Adapters.History;
 using Snail.MCP.Imagery.Application;
+using Snail.MCP.Imagery.Application.Batches;
 using Snail.MCP.Imagery.Application.Cutouts;
 using Snail.MCP.Imagery.Application.Drawings;
 using Snail.MCP.Imagery.Application.Embeddings;
@@ -32,6 +33,8 @@ internal static class WorkRegistration
             services.AddTransient<DrawingJobs>();
             services.AddTransient<CutoutJobs>();
             services.AddTransient<EnlargementJobs>();
+            services.AddTransient<BatchJobs>();
+            services.AddTransient<DrawingBatchJobs>();
             services.AddTransient<SearchJobs>();
             services.AddTransient<EmbeddingJobs>();
             services.AddTransient<HistoryOperations>();

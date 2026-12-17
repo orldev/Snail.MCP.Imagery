@@ -179,6 +179,66 @@ internal static class ToolDescriptions
 
     public const string CutoutModel = "The name of a model imagery_models lists as installed, of the purpose subject without boxes or boxes with them; the server's usual one when not given.";
 
+    /// <summary>The numbers are those of <see cref="Snail.MCP.Imagery.Application.Batches.BatchLimits"/>; a guard test holds the words to them.</summary>
+    public const string GenerateMany =
+        """
+        Draw many pictures, each from a prompt of its own, in one call, and save them as PNG in one folder under the names given. For
+        variants of a single prompt imagery_generate is enough. About 10 seconds a picture, one after another: draw one or two first
+        to settle the style, and say the same style in every prompt, for no drawing knows of the others. One that fails does not stop
+        the rest. Answers with how many were made, skipped and failed, the first 50 results with their names and seeds, why the first
+        failed, and small copies of up to 8 of them, named in shown. The same call later passes over every drawing that is there under
+        its name with the same prompt and size, so a stopped batch goes on from where it was; to have one drawn anew, give it seeds or
+        another name. No file is written over. This is a job: past the wait it answers with the running job, whose resource
+        job://imagery/generate/<id> carries the result once it ends, and imagery_cancel stops it.
+        """;
+
+    /// <summary>The limits are those of <see cref="Snail.MCP.Imagery.Application.Batches.BatchLimits"/> and <see cref="Snail.Toolkit.Imagery.Drawings.DrawingLimits"/>; a guard test holds the words to them.</summary>
+    public const string WantedDrawings = "The drawings, 1 to 200, each {name, prompt}: name is that of its file in folder, such as lemon or fruit/lemon, each its own; prompt is the picture in words, up to 8000 characters. A drawing may have count, seeds, width and height too, which then hold for it alone; seeds draw one picture each, and the same seed the same picture.";
+
+    public const string DrawingsFolder = "The absolute path of the folder to save to, such as /Users/me/pictures/fruit; made when there is none. Several pictures of one drawing become lemon.png, lemon-2.png and so on.";
+
+    public const string EachWidth = "Width of each picture in pixels: a multiple of 16 from 256 to 2048; 1024 when not given.";
+
+    public const string EachHeight = "Height of each picture in pixels: a multiple of 16 from 256 to 2048; 1024 when not given.";
+
+    public const string EachCount = "How many pictures of each drawing, 1 to 8, each from a seed of its own; 1 when not given.";
+
+    /// <summary>The numbers are those of <see cref="Snail.MCP.Imagery.Application.Batches.BatchLimits"/>; a guard test holds the words to them.</summary>
+    public const string RemoveBackgrounds =
+        """
+        Cut the subject out of many pictures of this machine in one call: names files or whole folders and saves each subject as
+        a PNG on transparency in one folder, each in about 7 seconds. For things in boxes, imagery_remove_background takes one
+        picture at a time. A picture that fails does not stop the others. Answers with how many were made, skipped and failed, the first 50 results with their
+        pictures, why the first failed, and small copies of up to 8 of them, named in shown: look at the edges of these before
+        calling the batch good. The same call later passes over every picture that is done and has not changed, so a stopped batch
+        goes on from where it was. No picture is changed and no file is written over. This is a job: past the wait it answers with the
+        running job, whose resource job://imagery/cutout/<id> carries the result once it ends, and imagery_cancel stops it.
+        """;
+
+    /// <summary>The numbers are those of <see cref="Snail.MCP.Imagery.Application.Batches.BatchLimits"/>; a guard test holds the words to them.</summary>
+    public const string EnlargeMany =
+        """
+        Make many pictures of this machine 2 to 4 times larger in one call: names files or whole folders and saves the larger ones
+        as PNG in one folder. Each takes from 15 seconds to 4 minutes, one after another, so count the pictures first and tell the
+        person when it will be hours. What imagery_enlarge says of made up details and of transparency holds for each. A picture that
+        fails does not stop the others. Answers with how many were made, skipped and failed, the first 50 results with their
+        pictures, why the first failed, and small copies of up to 8 of them, named in shown. The same call later passes over every
+        picture that is done and has not changed, so a stopped batch goes on from where it was. No picture is changed and no file is
+        written over. This is a job: past the wait it answers with the running job, whose resource job://imagery/enlarge/<id> carries
+        the result once it ends, and imagery_cancel stops it.
+        """;
+
+    /// <summary>The number is <see cref="Snail.MCP.Imagery.Application.Batches.BatchLimits.MaxPictures"/>; a guard test holds the words to it.</summary>
+    public const string BatchedPictures = "The absolute paths of the pictures, or of folders: a folder gives every PNG, JPEG and WebP in it and below. Up to 1000 pictures in all.";
+
+    public const string BatchFolder = "The absolute path of the folder to save to, such as /Users/me/pictures/cut; made when there is none. Each result has the name of its picture, and the folders below a named one are kept. Not the folder the pictures lie in; one below it is fine, and what is in it is not taken for pictures.";
+
+    public const string BatchUrgency = "Who goes first when several works wait: low lets all other waiting work go before each next picture, normal takes its turn with it, high goes before it; low when not given. Other projects stand in the same queue: leave it low unless a person waits for the whole batch.";
+
+    public const string WithMasks = "Save a mask beside each file too, lemon-mask.png beside lemon.png: grey, white where the thing is; false when not given.";
+
+    public const string SubjectModel = "The name of a model imagery_models lists as installed with the purpose subject; the server's usual one when not given.";
+
     public const string Models =
         """
         List the models the Imagery server can run, installed or not: what each is for (purpose: drawing pictures

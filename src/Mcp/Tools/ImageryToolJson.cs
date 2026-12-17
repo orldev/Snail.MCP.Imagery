@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Snail.MCP.Imagery.Domain;
+using Snail.MCP.Imagery.Domain.Batches;
 using Snail.MCP.Imagery.Domain.Cutouts;
 using Snail.MCP.Imagery.Domain.Drawings;
 using Snail.MCP.Imagery.Domain.Embeddings;
@@ -17,6 +18,8 @@ namespace Snail.MCP.Imagery.Tools;
 [JsonSerializable(typeof(DrawingResult))]
 [JsonSerializable(typeof(CutoutResult))]
 [JsonSerializable(typeof(EnlargementResult))]
+[JsonSerializable(typeof(BatchResult<BatchedPicture>))]
+[JsonSerializable(typeof(BatchResult<BatchedDrawing>))]
 [JsonSerializable(typeof(SearchResult))]
 [JsonSerializable(typeof(EmbeddingResult))]
 [JsonSerializable(typeof(StoppedJob))]
@@ -31,4 +34,5 @@ namespace Snail.MCP.Imagery.Tools;
 [JsonSerializable(typeof(IReadOnlyList<int>))]
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(IReadOnlyList<PictureBox>))]
+[JsonSerializable(typeof(IReadOnlyList<WantedDrawing>))]
 public sealed partial class ImageryToolJson : JsonSerializerContext;

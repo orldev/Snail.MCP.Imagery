@@ -1,4 +1,7 @@
 using Snail.MCP.Imagery.Application;
+using Snail.MCP.Imagery.Application.Batches;
+using Snail.MCP.Imagery.Domain;
+using Snail.MCP.Imagery.Domain.Batches;
 using Snail.Sdk.Mcp.Hosting.Answers;
 
 namespace Snail.MCP.Imagery.Adapters.Files;
@@ -26,8 +29,8 @@ internal static class PictureSet
     /// <param name="cancellationToken">Stops the looking, which takes long in a deep folder.</param>
     public static Answer<IReadOnlyList<string>> Of(IReadOnlyList<string> paths, string? excluded, CancellationToken cancellationToken)
     {
-        if (paths.FirstOrDefault(path => !Path.IsPathFullyQualified(path) || !Path.Exists(path)) is { } missing)
-            return Refusals.Arguments($"pictures names '{missing}'; each is the absolute path of a file or a folder on this machine.", "Send paths that are there.");
+        if (ProblemOf(paths) is { } problem)
+            return problem;
 
         HashSet<string> files = [];
 
@@ -37,13 +40,60 @@ internal static class PictureSet
                 files.Add(file);
 
             if (files.Count > MaxPictures)
-                return Refusals.Arguments($"pictures names more than {MaxPictures} pictures.", "Name fewer, or the folders below one at a time.");
+                return MoreThan(MaxPictures);
         }
 
-        if (files.Count == 0)
-            return Refusals.Arguments("There is no PNG, JPEG or WebP picture in what pictures names.", "Name pictures or a folder that holds some.");
+        return files.Count == 0 ? None : Answer.Ok<IReadOnlyList<string>>([.. files.Order(StringComparer.Ordinal)]);
+    }
 
-        return Answer.Ok<IReadOnlyList<string>>([.. files.Order(StringComparer.Ordinal)]);
+    /// <summary>The pictures of <paramref name="paths"/>, each once, with the place of its result in <paramref name="folder"/>.</summary>
+    /// <param name="paths">Files and folders of this machine.</param>
+    /// <param name="folder">Where the results go; the folders below a named one are kept in it.</param>
+    /// <param name="cancellationToken">Stops the looking, which takes long in a deep folder.</param>
+    public static Answer<IReadOnlyList<PlacedPicture>> Placed(IReadOnlyList<string> paths, string folder, CancellationToken cancellationToken)
+    {
+        if (ProblemOf(paths) is { } problem)
+            return problem;
+
+        string place = Path.GetFullPath(folder);
+
+        if (paths.Any(path => Path.GetRelativePath(path, place) == "."))
+            return Refusals.Arguments($"folder is '{folder}', where the pictures lie: the next call would take the results for pictures.", "Name another folder, one below it is fine.");
+
+        Dictionary<string, PlacedPicture> placed = [];
+
+        foreach (string path in paths.Select(Path.GetFullPath))
+        {
+            bool isFolder = Directory.Exists(path);
+            string root = isFolder ? path : Path.GetDirectoryName(path)!;
+
+            foreach (string file in FilesOf(path, cancellationToken))
+            {
+                if (!isFolder || !IsBelow(place, file))
+                    placed.TryAdd(file, new PlacedPicture(file, Path.Combine(place, Path.ChangeExtension(Path.GetRelativePath(root, file), PictureFile.Extension))));
+
+                if (placed.Count > BatchLimits.MaxPictures)
+                    return MoreThan(BatchLimits.MaxPictures);
+            }
+        }
+
+        return placed.Count == 0 ? None : Answer.Ok<IReadOnlyList<PlacedPicture>>([.. placed.Values.OrderBy(picture => picture.Picture, StringComparer.Ordinal)]);
+    }
+
+    private static AnswerFailure None => Refusals.Arguments("There is no PNG, JPEG or WebP picture in what pictures names.", "Name pictures or a folder that holds some.");
+
+    private static AnswerFailure MoreThan(int most) => Refusals.Arguments($"pictures names more than {most} pictures.", "Name fewer, or the folders below one at a time.");
+
+    private static AnswerFailure? ProblemOf(IReadOnlyList<string> paths) =>
+        paths.FirstOrDefault(path => !Path.IsPathFullyQualified(path) || !Path.Exists(path)) is { } missing
+            ? Refusals.Arguments($"pictures names '{missing}'; each is the absolute path of a file or a folder on this machine.", "Send paths that are there.")
+            : null;
+
+    private static bool IsBelow(string folder, string file)
+    {
+        string relative = Path.GetRelativePath(folder, file);
+
+        return !Path.IsPathRooted(relative) && relative.Split(Path.DirectorySeparatorChar)[0] != "..";
     }
 
     private static IEnumerable<string> FilesOf(string path, CancellationToken cancellationToken)

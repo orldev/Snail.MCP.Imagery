@@ -10,6 +10,9 @@ namespace Snail.MCP.Imagery.Domain.History;
 /// <param name="Most">The most works to find.</param>
 public sealed record HistorySearch(IReadOnlyList<string> Words, WorkKind? Kind, DateTimeOffset Since, DateTimeOffset Until, int Most)
 {
+    /// <summary>All the work of a kind.</summary>
+    public static HistorySearch AllOf(WorkKind kind) => new([], kind, DateTimeOffset.MinValue, DateTimeOffset.MaxValue, int.MaxValue);
+
     /// <summary>Whether the work is one of those looked for.</summary>
     public bool IsFor(PastWork work) =>
         (Kind is null || work.Entry.Kind == Kind)

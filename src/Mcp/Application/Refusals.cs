@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Snail.MCP.Imagery.Configuration;
+using Snail.MCP.Imagery.Domain.Batches;
 using Snail.Sdk.Mcp.Hosting.Answers;
 using Snail.Toolkit.Imagery;
 
@@ -47,6 +48,16 @@ internal static class Refusals
         OperationCanceledException => Answer.Failed("The Imagery server did not answer in time.", "Call imagery_diagnose: it says whether the server answers at all.", Unreachable),
         _ => Answer.Failed($"The Imagery server cannot be reached: {failure.Message}", "Check that it runs and that its address is right, then call imagery_diagnose.", Unreachable)
     };
+
+    /// <summary>Whether a failure of this type would meet every other item of a batch too, so that there is no use in going on with them.</summary>
+    public static bool IsOfEveryItem(string? type) =>
+        type is Unreachable or NotSaved or RefusalTypes.Unauthorized or RefusalTypes.Forbidden or RefusalTypes.NotInstalled or RefusalTypes.NoSpace or RefusalTypes.TooMany;
+
+    /// <summary>A batch nothing came of.</summary>
+    /// <param name="count">How many items it had.</param>
+    /// <param name="first">The first of them, and why it failed.</param>
+    public static AnswerFailure NoneOf(int count, FailedItem first) =>
+        Answer.Failed($"None of the {count} is done; {first.Name}: {first.Reason}", "Try one of them alone: its answer says more.", first.Type);
 
     /// <summary>A refusal of the server as an answer, word for word.</summary>
     public static AnswerFailure Of(ImageryRefusal refusal) => Answer.Failed(refusal.Error, refusal.Hint, refusal.Type);

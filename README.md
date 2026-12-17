@@ -19,6 +19,8 @@ Other programs use the server through its C# client,
 | `imagery_edit` | draws from 1 to 3 photos and words about them; about five minutes a picture |
 | `imagery_remove_background` | cuts out the subject of a picture or the things inside boxes, with masks when asked |
 | `imagery_enlarge` | makes a picture 2 to 4 times larger |
+| `imagery_generate_batch` | draws up to 200 different pictures in one call, each from words and under a name of its own |
+| `imagery_remove_background_batch`, `imagery_enlarge_batch` | do it to many pictures or whole folders in one call |
 | `imagery_search` | finds among the pictures of this machine those that words describe or that are like another one |
 | `imagery_embed` | saves the vectors of pictures and texts in a JSON file, for a program that compares them |
 | `imagery_history` | finds how a picture was made from this machine, step by step from a file, or by words, by what was done and by days |
@@ -30,6 +32,15 @@ Other programs use the server through its C# client,
 
 What takes time is a job: past the wait the answer is its resource `job://imagery/<kind>/<id>`. No tool writes over a file,
 the next free name is taken. The parameters: [docs/reference/tools](docs/reference/tools/index.md), written from the server itself.
+
+A batch takes up to 1,000 pictures and gives the server three at a time with the urgency `low`, so the work of other projects goes
+between them. Each result has the name of its picture, and folders below a named one are kept. A picture that fails is named in the
+answer and does not stop the others; a server that is lost stops the batch. The same call passes over every picture the history
+knows as done with the same parameters, when the result is still there and the picture has not changed: that is how a stopped batch goes on.
+
+`imagery_generate_batch` takes a list of `{name, prompt}`, each with a `count`, `seeds`, `width` and `height` of its own when it
+needs them. A drawing is passed over when the history knows it by its prompt, size, number or seeds, and its files are still in the
+folder under its name; with other seeds or another name it is drawn anew.
 
 A search and the making of vectors send each picture to the server once: the vectors are remembered in
 `~/.s3l-mcp-imagery/vectors`, in a file for each folder of pictures. A picture is sent again when its size or the time of its last

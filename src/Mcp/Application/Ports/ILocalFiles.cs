@@ -1,3 +1,4 @@
+using Snail.MCP.Imagery.Domain.Batches;
 using Snail.MCP.Imagery.Domain.Embeddings;
 using Snail.Sdk.Mcp.Hosting.Answers;
 
@@ -22,6 +23,17 @@ public interface ILocalFiles
     /// <param name="excluded">A file that is left out; none when null.</param>
     /// <param name="cancellationToken">Stops the looking, which takes long in a deep folder.</param>
     Answer<IReadOnlyList<string>> Find(IReadOnlyList<string> paths, string? excluded, CancellationToken cancellationToken);
+
+    /// <summary>Why nothing can be saved in <paramref name="folder"/>; null when it can.</summary>
+    /// <remarks>Asked before the work as well: the folder is made, and tried with an empty file.</remarks>
+    AnswerFailure? ProblemOfFolder(string folder);
+
+    /// <summary>The pictures of <paramref name="paths"/> with the place of the result of each in <paramref name="folder"/>, which keeps the folders below a named one.</summary>
+    /// <remarks>What lies in <paramref name="folder"/> already is left out when it is below a named folder: those are results and not pictures of the batch.</remarks>
+    /// <param name="paths">Files and folders.</param>
+    /// <param name="folder">Where the results go.</param>
+    /// <param name="cancellationToken">Stops the looking, which takes long in a deep folder.</param>
+    Answer<IReadOnlyList<PlacedPicture>> Place(IReadOnlyList<string> paths, string folder, CancellationToken cancellationToken);
 
     /// <summary>The version of <paramref name="file"/> as it stands; null when there is no such file.</summary>
     FileVersion? VersionOf(string file);

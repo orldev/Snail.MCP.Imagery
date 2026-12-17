@@ -76,6 +76,7 @@ public sealed class SettingsWatcherTests : IDisposable
         await using Watched watched = await Watched.StartAsync(File);
 
         await System.IO.File.WriteAllTextAsync(File, content);
+        await Eventually.TrueAsync(() => !watched.Log.Lines.IsEmpty);
         await watched.LookedAsync(times: 10);
 
         Assert.Equal("folio", Assert.Single(watched.Live.Clients).Name);

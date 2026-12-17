@@ -16,8 +16,10 @@ public static class ServerRegistration
         Makes pictures on a Mac of your own: the work goes to the Imagery server, where every project's work waits in one
         queue, and what comes of it is saved as files on this machine. imagery_generate draws from words, imagery_edit
         from photos and words about them, imagery_remove_background cuts the subject or the things in boxes out of a
-        picture, imagery_enlarge makes a picture 2 to 4 times larger. imagery_search finds among pictures of this machine
-        those that words describe or that are like another one, imagery_embed saves the vectors it goes by for a program.
+        picture, imagery_enlarge makes a picture 2 to 4 times larger. imagery_generate_batch draws a list of
+        different prompts in one call, imagery_remove_background_batch and imagery_enlarge_batch take many pictures or
+        whole folders. imagery_search finds among pictures of this machine those that words describe or that are like
+        another one, imagery_embed saves the vectors it goes by for a program.
         imagery_history finds how a picture was made from this machine, step by step back to the first one:
         drawn, edited, cut out or enlarged, with what parameters and from which files.
         imagery_models says which models there are, what for and who uses them, imagery_model_add puts a model of Hugging
@@ -51,6 +53,7 @@ public static class ServerRegistration
                 .WithTools<PictureTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<CutoutTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<EnlargementTools>(ToolJson.Options(ImageryToolJson.Default))
+                .WithTools<BatchTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<EmbeddingTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<HistoryTools>(ToolJson.Options(ImageryToolJson.Default))
                 .WithTools<JobTools>(ToolJson.Options(ImageryToolJson.Default))
