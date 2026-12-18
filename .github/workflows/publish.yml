@@ -28,6 +28,12 @@ jobs:
       project: src/Mcp/Snail.MCP.Imagery.csproj
       tests: tests/Snail.MCP.Imagery.Tests
       os: macos-latest
+      # Built for every platform it ships to; answered over stdio only on the Mac, whose Imagery server the tests start.
+      runtimes: >-
+        [{"rid": "osx-arm64", "os": "macos-latest", "runs": true},
+         {"rid": "linux-x64", "os": "ubuntu-latest", "runs": false},
+         {"rid": "linux-arm64", "os": "ubuntu-24.04-arm", "runs": false},
+         {"rid": "win-x64", "os": "windows-latest", "runs": false}]
       contract-variable: SNAIL_IMAGERY_SERVER
       version: ${{ inputs.version }}
       push: ${{ github.event_name == 'push' || inputs.push }}
