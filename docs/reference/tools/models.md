@@ -6,7 +6,7 @@ List the models the Imagery server can run, installed or not: what each is for (
 from words, editing photos, cutting out the subject, cutting out things in boxes, enlarging pictures, or embedding,
 which is what a search goes by), its license, what it takes on the server's disk,
 how far an installation is, when it last worked, for which projects (usedBy) and which programs run the same files
-past the server (sharedWith). unusedSince marks a model nobody needed for a month, and unusedBytes says what deleting
+past the server (sharedWith). unusedSince marks a model nobody needed for 30 days, and unusedBytes says what deleting
 all of those frees: tell the person when it is much, and delete one only when they say so. unlisted names weights on the
 server's disk that are of no model here: imagery_model_add can put one on the list. Changes nothing.
 
