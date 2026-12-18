@@ -12,4 +12,7 @@ jobs:
   ci:
     uses: orldev/Snail.Sdk/.github/workflows/mcp-ci.yml@v1
     with:
+      project: src/Mcp/Snail.MCP.Imagery.csproj
+      tests: tests/Snail.MCP.Imagery.Tests
+      os: macos-latest
       contract-variable: SNAIL_IMAGERY_SERVER
