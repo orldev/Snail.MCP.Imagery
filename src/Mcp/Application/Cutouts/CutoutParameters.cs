@@ -4,7 +4,7 @@ using Snail.Toolkit.Imagery.Cutouts;
 namespace Snail.MCP.Imagery.Application.Cutouts;
 
 /// <summary>Things somebody wants cut out of a picture.</summary>
-/// <param name="Picture">The picture.</param>
+/// <param name="Picture">The absolute path of the picture to cut from.</param>
 /// <param name="File">Where the first thing goes.</param>
 public sealed record CutoutParameters(string Picture, string File)
 {

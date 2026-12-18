@@ -4,7 +4,7 @@ using Snail.Toolkit.Imagery.Enlargements;
 namespace Snail.MCP.Imagery.Application.Enlargements;
 
 /// <summary>A picture somebody wants larger.</summary>
-/// <param name="Picture">The picture.</param>
+/// <param name="Picture">The absolute path of the picture to enlarge.</param>
 /// <param name="File">Where the larger one goes.</param>
 /// <param name="Scale">How many times larger its sides become.</param>
 public sealed record EnlargementParameters(string Picture, string File, int Scale)

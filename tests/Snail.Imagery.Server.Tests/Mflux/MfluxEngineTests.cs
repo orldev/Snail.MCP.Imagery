@@ -24,17 +24,50 @@ public sealed class MfluxEngineTests : IDisposable
     [Fact]
     public async Task Draw_WithSeveralSeeds_TellsMfluxWhatToDraw()
     {
-        MfluxEngine engine = Engine("""printf '%s\n' "$@" > told; cat prompt.txt > heard; echo "$HF_HUB_OFFLINE $HF_HUB_CACHE" > where""");
+        MfluxEngine engine = Engine("""printf '%s\n' "$@" > told""");
 
-        DrawingResult drawn = await engine.DrawAsync(Task("--help \"me\"", 3, 8), _pictures, CancellationToken.None);
+        await engine.DrawAsync(Task("a lemon", 3, 8), _pictures, CancellationToken.None);
 
         string[] told = await File.ReadAllLinesAsync(Path.Combine(_pictures, "told"));
         Assert.Equal(
             "--model flux2-klein-4b --quantize 8 --steps 4 --width 640 --height 256 --prompt-file prompt.txt --output drawn.png --no-exif --seed 3 8",
             string.Join(' ', told));
+    }
+
+    /// <summary>Words that look like options reach mflux as words: they go in a file, never on its command line.</summary>
+    [Fact]
+    public async Task Draw_OfWordsThatLookLikeOptions_HandsThemOverAsTheyAre()
+    {
+        MfluxEngine engine = Engine("""cat prompt.txt > heard""");
+
+        await engine.DrawAsync(Task("--help \"me\"", 3), _pictures, CancellationToken.None);
+
         Assert.Equal("--help \"me\"", await File.ReadAllTextAsync(Path.Combine(_pictures, "heard")));
+    }
+
+    [Fact]
+    public async Task Draw_OfAnything_RunsMfluxOfflineOnTheFolderOfTheModels()
+    {
+        MfluxEngine engine = Engine("""echo "$HF_HUB_OFFLINE $HF_HUB_CACHE" > where""");
+
+        await engine.DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+
         Assert.Equal($"1 {_folder.Models}", (await File.ReadAllTextAsync(Path.Combine(_pictures, "where"))).Trim());
+    }
+
+    [Fact]
+    public async Task Draw_WithSeveralSeeds_AnswersAFileForEachInTheirOrder()
+    {
+        DrawingResult drawn = await Engine("true").DrawAsync(Task("a lemon", 3, 8), _pictures, CancellationToken.None);
+
         Assert.Equal(["drawn_seed_3.png", "drawn_seed_8.png"], drawn.Files.Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Draw_WhenMfluxEnds_LeavesNoFileOfTheWords()
+    {
+        await Engine("true").DrawAsync(Task("a lemon", 3), _pictures, CancellationToken.None);
+
         Assert.False(File.Exists(Path.Combine(_pictures, "prompt.txt")));
     }
 

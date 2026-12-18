@@ -45,7 +45,7 @@ internal sealed class WorkAnswers<TTask, TReport>(Func<QueuedWork, TReport> repo
 
     /// <summary>A file of the work.</summary>
     /// <remarks>The outcome decides and not the disk: a file half taken in is not a picture yet.</remarks>
-    /// <param name="id">The work.</param>
+    /// <param name="id">The id the client gave the work.</param>
     /// <param name="number">The number of the file in it.</param>
     /// <param name="kind">Which file of that number.</param>
     /// <param name="caller">Who asks.</param>

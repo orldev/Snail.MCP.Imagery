@@ -26,6 +26,7 @@ internal static class ModelRegistration
             services.TryAddTransient<IModelHub>(provider => provider.GetRequiredService<HuggingFaceApi>());
             services.AddSingleton<IAddedModelStore, AddedModelStore>();
             services.AddSingleton<ModelCatalog>();
+            services.AddSingleton<ModelChoice>();
             services.AddTransient<ModelAdder>();
             services.AddSingleton<ModelRegistry>();
             services.AddHostedService<Installer>();

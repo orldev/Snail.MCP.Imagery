@@ -13,7 +13,7 @@ public static class PictureFile
         !string.IsNullOrWhiteSpace(name) && !Path.IsPathRooted(name) && name.Split('/', '\\').All(part => part.Trim() is not ("" or "." or ".."));
 
     /// <summary>The name with the extension of a picture: lemon.png for lemon and for lemon.png.</summary>
-    public static string NameOf(string name) => name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name : name + Extension;
+    public static string NameOf(string name) => name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) ? name : $"{name}{Extension}";
 
     /// <summary>Whether a file has the wanted name, or one it got because the name was taken: lemon-2.png for lemon.png.</summary>
     public static bool IsNamedAfter(string file, string wanted)

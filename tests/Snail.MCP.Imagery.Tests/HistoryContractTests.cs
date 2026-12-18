@@ -42,16 +42,42 @@ public sealed class HistoryContractTests(ImageryServerProgram imagery)
     }
 
     [Fact]
-    public async Task History_ByWordsAndDays_FindsTheDrawing()
+    public async Task History_ByItsWordsInAnotherOrderAndCase_FindsTheDrawing()
     {
         await using McpClient client = await imagery.ConnectedAsync();
         DateOnly today = DateOnly.FromDateTime(DateTime.Now);
         await DrawAsync(client, "Гранат на подоконнике", 3);
 
         Assert.Single(await FoundAsync(client, ("words", "подоконнике ГРАНАТ"), ("since", Day(today.AddDays(-1))), ("until", Day(today.AddDays(1)))));
-        Assert.Single(await FoundAsync(client, ("words", "гранат"), ("since", "0001-01-01"), ("until", "9999-12-31")));
-        Assert.Empty(await FoundAsync(client, ("words", "гранат"), ("until", Day(today.AddDays(-2)))));
-        Assert.Empty(await FoundAsync(client, ("words", "гранат"), ("since", Day(today.AddDays(2)))));
+    }
+
+    /// <summary>The first and the last day there are have no midnight that can be written down everywhere: they still bound a search.</summary>
+    [Fact]
+    public async Task History_FromTheFirstDayToTheLast_FindsTheDrawing()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        await DrawAsync(client, "Айва на полке", 3);
+
+        Assert.Single(await FoundAsync(client, ("words", "айва"), ("since", "0001-01-01"), ("until", "9999-12-31")));
+    }
+
+    [Theory]
+    [InlineData("until", -2)]
+    [InlineData("since", 2)]
+    public async Task History_ByDaysThatLeaveTheDrawingOut_FindsNothing(string bound, int days)
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        await DrawAsync(client, "Хурма на блюде", 3);
+
+        Assert.Empty(await FoundAsync(client, ("words", "хурма"), (bound, Day(DateOnly.FromDateTime(DateTime.Now).AddDays(days)))));
+    }
+
+    [Fact]
+    public async Task History_WithMostOne_AnswersWithOne()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+        await DrawAsync(client, "a fig and a plum", 3, 4);
+
         Assert.Single(await FoundAsync(client, ("most", 1)));
     }
 

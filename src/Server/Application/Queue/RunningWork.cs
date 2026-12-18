@@ -7,7 +7,7 @@ internal sealed class RunningWork(Work work) : IDisposable
 {
     private readonly CancellationTokenSource _stop = new();
 
-    /// <summary>The work.</summary>
+    /// <summary>What the worker does, with its client and the model it needs.</summary>
     public Work Work { get; } = work;
 
     /// <summary>Cancelled when the worker is to let go of it before its end.</summary>

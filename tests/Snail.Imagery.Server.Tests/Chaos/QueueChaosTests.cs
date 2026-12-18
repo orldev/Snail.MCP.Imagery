@@ -20,7 +20,7 @@ public sealed class QueueChaosTests : IDisposable
         Guid id = Guid.CreateVersion7();
 
         await Task.WhenAll(Enumerable.Range(0, 64).Select(_ => client.Drawings.StartAsync(id, new DrawingRequest { Prompt = "a lemon", Seeds = [7] })));
-        await Eventually.TrueAsync(() => client.Drawings.FindAsync(id).GetAwaiter().GetResult()!.State == DrawingState.Drawn);
+        await Eventually.TrueAsync(async () => (await client.Drawings.FindAsync(id))!.State == DrawingState.Drawn);
 
         Assert.Single(engine.Begun);
     }
@@ -41,7 +41,7 @@ public sealed class QueueChaosTests : IDisposable
                 Assert.True(await client.Drawings.TryRemoveAsync(work.Item, token));
         });
         Guid[] kept = [.. ids.Where((_, index) => index % 2 == 1)];
-        await Eventually.TrueAsync(() => kept.All(id => client.Drawings.FindAsync(id).GetAwaiter().GetResult()!.State == DrawingState.Drawn));
+        await Eventually.TrueAsync(async () => (await Task.WhenAll(kept.Select(id => client.Drawings.FindAsync(id)))).All(drawing => drawing!.State == DrawingState.Drawn));
         await Eventually.TrueAsync(() => Directory.GetDirectories(Path.Combine(_folder.Data, "pictures")).Length == kept.Length);
 
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));

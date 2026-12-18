@@ -154,7 +154,7 @@ public sealed class EnlargementFlowTests : IDisposable
     }
 
     [Fact]
-    public async Task Enlarge_RecordsThatTheModelIsUsed()
+    public async Task Enlarge_WithTheUsualModel_RecordsThatItIsUsed()
     {
         await using HostedServer server = ServerWith(new HeldEnlargementEngine());
 

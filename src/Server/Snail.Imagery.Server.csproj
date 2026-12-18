@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Snail.Imagery.Server.Tests" />
+    <InternalsVisibleTo Include="Snail.MCP.Imagery.Tests" />
+    <InternalsVisibleTo Include="Snail.MCP.Imagery.Benchmarks" />
   </ItemGroup>
 
 </Project>

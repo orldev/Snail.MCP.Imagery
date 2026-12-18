@@ -6,7 +6,7 @@ using Snail.Toolkit.Imagery.Drawings;
 namespace Snail.Imagery.Server.Adapters.Http;
 
 /// <summary>What a client sent to be drawn.</summary>
-/// <param name="Request">The request.</param>
+/// <param name="Request">The words, the size and the seeds the client wants.</param>
 /// <param name="Photos">The files it came with; none when it is to be drawn from words alone.</param>
 /// <remarks>Read here rather than bound: a body that does not bind is answered with an empty 400, and nobody can act on that.</remarks>
 internal sealed record SentDrawing(DrawingRequest Request, IReadOnlyList<IFormFile> Photos)

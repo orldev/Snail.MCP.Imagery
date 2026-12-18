@@ -124,9 +124,17 @@ public sealed class StdioContractTests(ImageryServerProgram imagery)
         await using McpClient client = await ConnectedAsync("wrong");
 
         CallToolResult answer = await client.CallToolAsync("imagery_diagnose", new Dictionary<string, object?>());
-        CallToolResult refused = await client.CallToolAsync("imagery_models", new Dictionary<string, object?>());
 
         Assert.Contains("key", answer.Data()!["problem"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Models_WithAWrongKey_IsRefusedAsUnauthorized()
+    {
+        await using McpClient client = await ConnectedAsync("wrong");
+
+        CallToolResult refused = await client.CallToolAsync("imagery_models", new Dictionary<string, object?>());
+
         Assert.Equal("unauthorized", refused.Type());
     }
 

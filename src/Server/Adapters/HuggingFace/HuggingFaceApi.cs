@@ -9,7 +9,7 @@ namespace Snail.Imagery.Server.Adapters.HuggingFace;
 /// <summary>What huggingface.co says of models, asked without an account.</summary>
 internal sealed class HuggingFaceApi(HttpClient http) : IModelHub
 {
-    /// <summary>The address of the hub.</summary>
+    /// <summary>Where the hub answers, the API and the downloads alike.</summary>
     public static readonly Uri Address = new("https://huggingface.co/");
 
     /// <summary>How long one answer may take.</summary>

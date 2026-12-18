@@ -1,9 +1,7 @@
-using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Drawings;
 using Snail.Imagery.Server.Application.Models;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Application.Queue;
-using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Drawings;
 using Snail.Imagery.Server.Domain.Models;
@@ -39,8 +37,8 @@ internal static class DrawingEndpoints
         HttpRequest request,
         WorkQueue queue,
         ModelCatalog catalog,
+        ModelChoice models,
         IPictureFolders pictures,
-        IOptions<ServerSettings> settings,
         CancellationToken cancellationToken)
     {
         (SentDrawing? sent, HttpRefusal? unread) = await SentDrawing.ReadAsync(request, cancellationToken);
@@ -66,7 +64,7 @@ internal static class DrawingEndpoints
             photos.Add(photo!);
         }
 
-        KnownModel model = catalog.Find(sent.Request.Model ?? settings.Value.DefaultFor(purpose))!;
+        KnownModel model = models.For(sent.Request.Model, purpose);
         DrawingTask task = DrawingTask.Of(sent.Request, photos, model.UsualSteps!.Value);
 
         return Answers.Of(queue.Ask(caller.Name, id, task, model, uploaded.Paths));

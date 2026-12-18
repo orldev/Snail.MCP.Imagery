@@ -14,7 +14,7 @@ public sealed class ModelTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public async Task GetModels_NamesEveryModelOfTheCatalog()
+    public async Task GetModels_OfAServerWithNoneAdded_NamesEveryBuiltInModel()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
 

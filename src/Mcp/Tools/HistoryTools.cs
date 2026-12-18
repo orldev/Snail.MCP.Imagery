@@ -22,18 +22,8 @@ public sealed class HistoryTools(HistoryOperations history)
         [Description(ToolDescriptions.Since)] DateOnly? since = null,
         [Description(ToolDescriptions.Until)] DateOnly? until = null,
         [Description(ToolDescriptions.MostWorks)] int most = HistoryParameters.DefaultFound,
-        CancellationToken cancellationToken = default)
-    {
-        HistoryParameters parameters = new()
-        {
-            Words = words,
-            File = file,
-            Kind = kind,
-            Since = since,
-            Until = until,
-            Most = most
-        };
-
-        return ToolAnswer.From(await history.FindAsync(parameters, cancellationToken), AnswerFields.Of);
-    }
+        CancellationToken cancellationToken = default) =>
+        ToolAnswer.From(
+            await history.FindAsync(new HistoryParameters { Words = words, File = file, Kind = kind, Since = since, Until = until, Most = most }, cancellationToken),
+            AnswerFields.Of);
 }

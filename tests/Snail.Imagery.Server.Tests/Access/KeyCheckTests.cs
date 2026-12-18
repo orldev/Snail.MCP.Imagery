@@ -27,6 +27,15 @@ public sealed class KeyCheckTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/status")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync("/nowhere")).StatusCode);
+    }
+
+    /// <summary>launchd and the checks that watch the server have no key: the health of the server is open to them.</summary>
+    [Fact]
+    public async Task GetHealth_WithoutAKey_IsAnswered()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+        using HttpClient http = server.CreateClient();
+
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/health")).StatusCode);
     }
 

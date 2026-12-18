@@ -14,7 +14,7 @@ internal static class JobWorkAnswers
         /// <summary>Begins the work as a job and answers with the job as it stands, or with why it cannot begin.</summary>
         /// <remarks>Once it succeeded, a small copy of each picture it made goes with the answer.</remarks>
         /// <param name="kind">The kind of the job.</param>
-        /// <param name="asked">The work.</param>
+        /// <param name="asked">What the job runs, or why it cannot run.</param>
         /// <param name="type">How its result is written.</param>
         /// <param name="wait">How many seconds the caller waits for the end.</param>
         /// <param name="cancellationToken">Stops the waiting and not the job.</param>

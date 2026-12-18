@@ -37,7 +37,7 @@ internal static class ModelEndpoints
     private static async Task<IResult> AddAsync(HttpRequest request, Caller caller, ModelAdder adder, ModelRegistry registry, CancellationToken cancellationToken)
     {
         if (!caller.CanManageModels)
-            return Refusals.NoModelManagement.ToResult();
+            return HttpRefusals.NoModelManagement.ToResult();
 
         (ModelAddition? addition, HttpRefusal? unread) = await SentAddition.ReadAsync(request, cancellationToken);
 
@@ -54,7 +54,7 @@ internal static class ModelEndpoints
     private static IResult Install(string name, Caller caller, ModelRegistry registry)
     {
         if (!caller.CanManageModels)
-            return Refusals.NoModelManagement.ToResult();
+            return HttpRefusals.NoModelManagement.ToResult();
 
         InstallResult installed = registry.Install(caller.Name, name);
 
@@ -66,7 +66,7 @@ internal static class ModelEndpoints
     private static async Task<IResult> RemoveAsync(string name, string? evenIfUsed, Caller caller, ModelRegistry registry)
     {
         if (!caller.CanManageModels)
-            return Refusals.NoModelManagement.ToResult();
+            return HttpRefusals.NoModelManagement.ToResult();
 
         if (!bool.TryParse(evenIfUsed ?? bool.FalseString, out bool isInsisting))
             return Refusals.Arguments($"evenIfUsed is '{evenIfUsed}'.", "It is true or false.").ToResult();

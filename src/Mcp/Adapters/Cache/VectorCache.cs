@@ -17,7 +17,7 @@ namespace Snail.MCP.Imagery.Adapters.Cache;
 /// </remarks>
 /// <param name="folder">Where the memory lies.</param>
 /// <param name="files">The files of this machine.</param>
-/// <param name="time">The clock.</param>
+/// <param name="time">Says when a vector was last used, and so when it is forgotten.</param>
 /// <param name="logger">Told when the memory cannot be read or written.</param>
 public sealed partial class VectorCache(string folder, ILocalFiles files, TimeProvider time, ILogger<VectorCache> logger) : IVectorCache
 {
@@ -87,7 +87,7 @@ public sealed partial class VectorCache(string folder, ILocalFiles files, TimePr
     {
         byte[] name = SHA256.HashData(Encoding.UTF8.GetBytes($"{model.Name}\n{model.Revision}\n{pictures}"));
 
-        return Path.Combine(folder, Convert.ToHexStringLower(name) + Extension);
+        return Path.Combine(folder, $"{Convert.ToHexStringLower(name)}{Extension}");
     }
 
     private CachedFolder? Read(string note)

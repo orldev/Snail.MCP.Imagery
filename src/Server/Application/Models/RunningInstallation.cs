@@ -9,7 +9,7 @@ internal sealed class RunningInstallation(KnownModel model, string client) : IDi
 
     private readonly TaskCompletionSource _end = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>The model.</summary>
+    /// <summary>The model whose weights are downloaded.</summary>
     public KnownModel Model { get; } = model;
 
     /// <summary>Who asked for it.</summary>

@@ -29,7 +29,7 @@ internal sealed class ModelStorage : IModelStorage
         Directory.CreateDirectory(Folder);
     }
 
-    /// <summary>The folder of the cache.</summary>
+    /// <summary>The Hugging Face cache the weights lie in, shared with mflux and hf.</summary>
     public string Folder { get; }
 
     /// <inheritdoc/>

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Snail.MCP.Imagery.Adapters.Cache;
 using Snail.MCP.Imagery.Adapters.Files;
 using Snail.MCP.Imagery.Domain.Embeddings;
+using Snail.Sdk.Mcp.Testing;
 
 namespace Snail.MCP.Imagery.Benchmarks;
 
@@ -16,7 +17,7 @@ public class SearchBenchmarks
 
     private static readonly EmbeddingModel Model = new("siglip2-base-224", "r1");
 
-    private readonly string _root = Directory.CreateTempSubdirectory("search-benchmarks-").FullName;
+    private readonly string _root = TestFolder.Create();
 
     private IReadOnlyList<string> _files = [];
 

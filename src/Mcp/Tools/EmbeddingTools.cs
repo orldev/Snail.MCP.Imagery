@@ -21,7 +21,7 @@ public sealed class EmbeddingTools(Jobs jobs, SearchJobs search, EmbeddingJobs e
         [Description(ToolDescriptions.SearchedPictures)] IReadOnlyList<string> pictures,
         [Description(ToolDescriptions.Words)] string? words = null,
         [Description(ToolDescriptions.Like)] string? like = null,
-        [Description(ToolDescriptions.MostFound)] int most = 10,
+        [Description(ToolDescriptions.MostFound)] int most = SearchParameters.DefaultFound,
         [Description(ToolDescriptions.EmbeddingModel)] string? model = null,
         [Description(ToolDescriptions.Wait)] int wait = 60,
         CancellationToken cancellationToken = default) =>

@@ -7,7 +7,7 @@ public sealed record EmbeddingParameters(string File)
     /// <summary>The files and folders of the pictures.</summary>
     public IReadOnlyList<string> Pictures { get; init; } = [];
 
-    /// <summary>The texts.</summary>
+    /// <summary>The words to turn into vectors, each text one vector.</summary>
     public IReadOnlyList<string> Texts { get; init; } = [];
 
     /// <summary>The model; the server's usual one when it is left out.</summary>

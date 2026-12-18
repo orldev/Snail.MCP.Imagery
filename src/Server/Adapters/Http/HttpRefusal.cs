@@ -4,8 +4,8 @@ using Snail.Toolkit.Imagery;
 namespace Snail.Imagery.Server.Adapters.Http;
 
 /// <summary>A refusal with the HTTP status it is answered with.</summary>
-/// <param name="Status">The HTTP status.</param>
-/// <param name="Reason">The body.</param>
+/// <param name="Status">The status the answer carries, 400 and up.</param>
+/// <param name="Reason">What the body of the answer says, and what to do.</param>
 internal sealed record HttpRefusal(int Status, ImageryError Reason)
 {
     /// <summary>A request that cannot be met as it is written.</summary>

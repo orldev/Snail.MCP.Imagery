@@ -1,8 +1,7 @@
-using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Enlargements;
+using Snail.Imagery.Server.Application.Models;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Application.Queue;
-using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Enlargements;
 using Snail.Imagery.Server.Domain.Models;
@@ -43,7 +42,7 @@ internal static class EnlargementEndpoints
         HttpRequest request,
         WorkQueue queue,
         IPictureFolders pictures,
-        IOptions<ServerSettings> settings,
+        ModelChoice models,
         CancellationToken cancellationToken)
     {
         (SentPicture<EnlargementRequest>? sent, HttpRefusal? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.EnlargementRequest, Example, cancellationToken);
@@ -62,7 +61,7 @@ internal static class EnlargementEndpoints
         if ((SourcePicture.ProblemOf(source) ?? EnlargementRules.ProblemOf(source!, enlargement.Scale)) is { } unfit)
             return unfit.ToResult();
 
-        KnownModel model = BuiltInModels.Find(enlargement.Model ?? settings.Value.DefaultFor(ModelPurpose.Enlarging))!;
+        KnownModel model = models.For(enlargement.Model, ModelPurpose.Enlarging);
 
         return Answers.Of(queue.Ask(caller.Name, id, new EnlargementTask(enlargement, source!), model, uploaded.Paths));
     }

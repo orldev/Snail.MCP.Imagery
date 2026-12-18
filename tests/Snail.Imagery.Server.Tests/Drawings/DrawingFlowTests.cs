@@ -29,28 +29,64 @@ public sealed class DrawingFlowTests : IDisposable
         Assert.Equal(DrawingState.Drawn, report.State);
         Assert.Equal([(1, 9), (2, 3)], report.Pictures.Select(picture => (picture.Number, picture.Seed)));
         Assert.All(report.Pictures, picture => Assert.Equal((640, 256), (picture.Width, picture.Height)));
-        Assert.Equal(ServerFolder.Flux.Revision, report.Revision);
-        Assert.Equal("held 1.0", report.Engine);
+    }
+
+    [Fact]
+    public async Task Draw_OfAnything_ReportsTheRevisionAndTheEngineThatDrewIt()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+
+        Assert.Equal((ServerFolder.Flux.Revision, "held 1.0"), (report.Revision, report.Engine));
+    }
+
+    [Fact]
+    public async Task Draw_OfAnything_ReportsWhenItIsDeleted()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        DrawingReport report = await server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon" });
+
         Assert.NotNull(report.ExpiresAt);
     }
 
     [Fact]
-    public async Task ReadPicture_Drawn_GivesThePngAndASmallerJpeg()
+    public async Task ReadPicture_Drawn_GivesThePngItReported()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
-        ImageryClient client = server.Client();
-        DrawingReport report = await client.Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 1024, Height = 512 });
+        DrawingReport report = await DrawWideAsync(server);
 
-        byte[] original = (await client.Drawings.ReadPictureAsync(report.Id, 1))!;
-        byte[] preview = (await client.Drawings.ReadPictureAsync(report.Id, 1, PictureVariant.Preview))!;
-        using SkiaSharp.SKBitmap small = SkiaSharp.SKBitmap.Decode(preview);
+        byte[] original = (await server.Client().Drawings.ReadPictureAsync(report.Id, 1))!;
 
         Assert.Equal(report.Pictures[0].Bytes, original.Length);
         Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], original[..4]);
+    }
+
+    [Fact]
+    public async Task ReadPicture_PreviewOfADrawing_IsAJpegOfHalfItsSides()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+        DrawingReport report = await DrawWideAsync(server);
+
+        byte[] preview = (await server.Client().Drawings.ReadPictureAsync(report.Id, 1, PictureVariant.Preview))!;
+        using SkiaSharp.SKBitmap small = SkiaSharp.SKBitmap.Decode(preview);
+
         Assert.Equal([0xFF, 0xD8], preview[..2]);
         Assert.Equal((512, 256), (small.Width, small.Height));
-        Assert.Null(await client.Drawings.ReadPictureAsync(report.Id, 2));
     }
+
+    [Fact]
+    public async Task ReadPicture_OfANumberTheDrawingHasNot_IsNone()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+        DrawingReport report = await DrawWideAsync(server);
+
+        Assert.Null(await server.Client().Drawings.ReadPictureAsync(report.Id, 2));
+    }
+
+    private static Task<DrawingReport> DrawWideAsync(HostedServer server) =>
+        server.Client().Drawings.DrawAsync(new DrawingRequest { Prompt = "a lemon", Width = 1024, Height = 512 });
 
     [Fact]
     public async Task Draw_WithNoSeed_ReportsTheOneTheServerPicked()

@@ -19,7 +19,7 @@ public sealed class PictureEmbedder(IVectorCache cache, ILocalFiles pictures)
     /// <summary>The vectors of <paramref name="files"/>; a picture that cannot be read does not stop the others.</summary>
     /// <remarks>What was made is remembered as the work goes on, and when it is stopped or fails half way, so the next call goes on from there.</remarks>
     /// <param name="embeddings">The Imagery server.</param>
-    /// <param name="files">The pictures.</param>
+    /// <param name="files">The absolute paths of the pictures, each once.</param>
     /// <param name="model">What makes the vectors.</param>
     /// <param name="progress">Told before each batch.</param>
     /// <param name="cancellationToken">Stops the work.</param>
@@ -151,6 +151,6 @@ public sealed class PictureEmbedder(IVectorCache cache, ILocalFiles pictures)
     /// <summary>A picture on its way to the server.</summary>
     /// <param name="File">Its absolute path.</param>
     /// <param name="Version">What it was before it was read.</param>
-    /// <param name="Bytes">The file.</param>
+    /// <param name="Bytes">What the file held when it was read.</param>
     private sealed record SentPicture(string File, FileVersion Version, ReadOnlyMemory<byte> Bytes);
 }

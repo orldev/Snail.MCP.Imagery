@@ -59,31 +59,58 @@ public sealed class EmbeddingTests : IDisposable
     }
 
     [Fact]
-    public async Task Embed_WhenItEnds_LeavesNoFileOnTheServerAndCountsTheUse()
+    public async Task Embed_WhenItEnds_LeavesNoFileOnTheServer()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        await server.Client().Embeddings.EmbedAsync([Picture(SKColors.Red, 64, 64)]);
+
+        Assert.All(Directory.GetFiles(_folder.Data, "*", SearchOption.AllDirectories), file => Assert.StartsWith("drawings.db", Path.GetFileName(file), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Embed_WhenItEnds_CountsTheUseOfTheModel()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
         await client.Embeddings.EmbedAsync([Picture(SKColors.Red, 64, 64)]);
 
-        Assert.All(Directory.GetFiles(_folder.Data, "*", SearchOption.AllDirectories), file => Assert.StartsWith("drawings.db", Path.GetFileName(file), StringComparison.Ordinal));
         Assert.Equal(["folio"], (await client.Models.FindAsync("siglip2-base-224"))!.UsedBy);
     }
 
     [Fact]
-    public async Task EmbedText_AlikeAndOtherWords_PutsTheAlikeCloseInTheirOrder()
+    public async Task EmbedText_AlikeAndOtherWords_PutsTheAlikeClose()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        EmbeddingReport report = await server.Client().Embeddings.EmbedTextAsync(new TextEmbeddingRequest { Texts = ["a red dress", "a blue car", "A Red Dress"] });
+
+        Assert.Equal(1, Closeness(report, 1, 3), 0.0001);
+        Assert.InRange(Closeness(report, 1, 2), 0, 0.9);
+    }
+
+    [Fact]
+    public async Task EmbedText_OfSeveralTexts_AnswersAUnitVectorOfTheModelForEachInTheirOrder()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        EmbeddingReport report = await server.Client().Embeddings.EmbedTextAsync(new TextEmbeddingRequest { Texts = ["a red dress", "a blue car", "красное платье"] });
+
+        Assert.Equal(("siglip2-base-224", ServerFolder.SigLip.Revision, 768), (report.Model, report.Revision, report.Dimensions));
+        Assert.Equal([1, 2, 3], report.Embeddings.Select(embedding => embedding.Number));
+        Assert.All(report.Embeddings, embedding => Assert.Equal((768, null), (embedding.Vector.Length, embedding.Failure)));
+        Assert.All(report.Embeddings, embedding => Assert.Equal(1, TensorPrimitives.Norm(embedding.Vector.Span), 0.0001));
+    }
+
+    [Fact]
+    public async Task EmbedText_WhenItEnds_CountsTheUseOfTheModel()
     {
         await using HostedServer server = new(_folder, new HeldDrawingEngine());
         ImageryClient client = server.Client();
 
-        EmbeddingReport report = await client.Embeddings.EmbedTextAsync(new TextEmbeddingRequest { Texts = ["a red dress", "a blue car", "A Red Dress", "красное платье"] });
+        await client.Embeddings.EmbedTextAsync(new TextEmbeddingRequest { Texts = ["a red dress"] });
 
-        Assert.Equal(("siglip2-base-224", ServerFolder.SigLip.Revision, 768), (report.Model, report.Revision, report.Dimensions));
-        Assert.Equal([1, 2, 3, 4], report.Embeddings.Select(embedding => embedding.Number));
-        Assert.All(report.Embeddings, embedding => Assert.Equal((768, null), (embedding.Vector.Length, embedding.Failure)));
-        Assert.All(report.Embeddings, embedding => Assert.Equal(1, TensorPrimitives.Norm(embedding.Vector.Span), 0.0001));
-        Assert.Equal(1, Closeness(report, 1, 3), 0.0001);
-        Assert.InRange(Closeness(report, 1, 2), 0, 0.9);
         Assert.Equal(["folio"], (await client.Models.FindAsync("siglip2-base-224"))!.UsedBy);
     }
 

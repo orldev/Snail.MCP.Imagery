@@ -3,7 +3,7 @@ using Snail.Sdk.Mcp.Hosting.Answers;
 namespace Snail.MCP.Imagery.Application.Batches;
 
 /// <summary>What a batch does with each of its items.</summary>
-/// <typeparam name="TItem">An item.</typeparam>
+/// <typeparam name="TItem">What one call is made for: a picture or a drawing.</typeparam>
 /// <typeparam name="TDone">What an answer says of one that is done.</typeparam>
 /// <param name="NameOf">What an answer calls an item that failed.</param>
 /// <param name="FindAsync">Finds what an earlier call made of an item; null when it is to be done.</param>

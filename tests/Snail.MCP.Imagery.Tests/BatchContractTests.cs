@@ -47,10 +47,43 @@ public sealed class BatchContractTests(ImageryServerProgram imagery)
     }
 
     [Fact]
-    public async Task GenerateMany_OfDifferentPrompts_SavesEachUnderItsNameAndSaysWhyOneFailed()
+    public async Task GenerateMany_OfDifferentPrompts_SavesEachUnderItsName()
+    {
+        string folder = Path.Combine(imagery.Pictures, "drawn");
+
+        CallToolResult answer = await GenerateThreeAsync(folder);
+        JsonNode result = answer.Data()!["result"]!;
+
+        Assert.True(answer.IsOk(), answer.Text());
+        Assert.StartsWith("job://imagery/generate/", answer.Report()!.Uri, StringComparison.Ordinal);
+        Assert.Equal((2, 0, 1), CountsOf(result));
+        Assert.Equal(["lemon.png", "fruit/pear.png", "fruit/pear-2.png"], FilesOf(result).Select(file => Path.GetRelativePath(folder, file)));
+        Assert.All(FilesOf(result), file => Assert.True(File.Exists(file)));
+    }
+
+    [Fact]
+    public async Task GenerateMany_WithOneThatTheEngineFails_SaysWhyItFailed()
+    {
+        JsonNode failed = (await GenerateThreeAsync(Path.Combine(imagery.Pictures, "drawn-failed"))).Data()!["result"]!["failed"]![0]!;
+
+        Assert.Equal(("broken", "engine"), (failed["name"]!.GetValue<string>(), failed["type"]!.GetValue<string>()));
+        Assert.Contains("out of memory", failed["reason"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GenerateMany_OfDifferentPrompts_ShowsWhatItSaved()
+    {
+        CallToolResult answer = await GenerateThreeAsync(Path.Combine(imagery.Pictures, "drawn-shown"));
+        JsonNode result = answer.Data()!["result"]!;
+
+        Assert.Equal(FilesOf(result), result["shown"]!.AsArray().Select(file => file!.GetValue<string>()));
+        Assert.Equal(3, answer.Content.OfType<ImageContentBlock>().Count());
+    }
+
+    /// <summary>A lemon, a drawing the engine fails, and two pears in a folder below.</summary>
+    private async Task<CallToolResult> GenerateThreeAsync(string folder)
     {
         await using McpClient client = await imagery.ConnectedAsync();
-        string folder = Path.Combine(imagery.Pictures, "drawn");
         object[] drawings =
         [
             new { name = "lemon", prompt = "a lemon" },
@@ -58,20 +91,11 @@ public sealed class BatchContractTests(ImageryServerProgram imagery)
             new { name = "fruit/pear.png", prompt = "a pear", seeds = new[] { 5, 9 } }
         ];
 
-        CallToolResult answer = await client.CallToolAsync("imagery_generate_batch", new Dictionary<string, object?> { ["drawings"] = drawings, ["folder"] = folder });
-        JsonNode result = answer.Data()!["result"]!;
-        IEnumerable<string> files = result["done"]!.AsArray().SelectMany(drawing => drawing!["pictures"]!.AsArray()).Select(picture => picture!["file"]!.GetValue<string>());
-
-        Assert.True(answer.IsOk(), answer.Text());
-        Assert.StartsWith("job://imagery/generate/", answer.Report()!.Uri, StringComparison.Ordinal);
-        Assert.Equal((2, 0, 1), CountsOf(result));
-        Assert.Equal(["lemon.png", "fruit/pear.png", "fruit/pear-2.png"], files.Select(file => Path.GetRelativePath(folder, file)));
-        Assert.All(files, file => Assert.True(File.Exists(file)));
-        Assert.Equal(("broken", "engine"), (result["failed"]![0]!["name"]!.GetValue<string>(), result["failed"]![0]!["type"]!.GetValue<string>()));
-        Assert.Contains("out of memory", result["failed"]![0]!["reason"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Equal(files, result["shown"]!.AsArray().Select(file => file!.GetValue<string>()));
-        Assert.Equal(3, answer.Content.OfType<ImageContentBlock>().Count());
+        return await client.CallToolAsync("imagery_generate_batch", new Dictionary<string, object?> { ["drawings"] = drawings, ["folder"] = folder });
     }
+
+    private static IEnumerable<string> FilesOf(JsonNode result) =>
+        result["done"]!.AsArray().SelectMany(drawing => drawing!["pictures"]!.AsArray()).Select(picture => picture!["file"]!.GetValue<string>());
 
     /// <summary>A list is written by hand: a slip in it is told before anything is drawn, or by the first drawing at the latest.</summary>
     [Theory]
@@ -179,7 +203,7 @@ public sealed class BatchContractTests(ImageryServerProgram imagery)
         await using McpClient client = await imagery.ConnectedAsync();
         string source = Path.GetDirectoryName(imagery.WriteScene("same/lemon.png"))!;
 
-        CallToolResult refused = await client.CallToolAsync("imagery_remove_background_batch", Asking(source, source + Path.DirectorySeparatorChar));
+        CallToolResult refused = await client.CallToolAsync("imagery_remove_background_batch", Asking(source, $"{source}{Path.DirectorySeparatorChar}"));
 
         Assert.Equal("arguments", refused.Type());
         Assert.Single(Directory.GetFiles(source));

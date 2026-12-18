@@ -35,10 +35,10 @@ internal interface IPictureFolders
     string? Find(Guid id, int number, PictureKind kind);
 
     /// <summary>Takes a file an engine wrote in as a picture of the work, with its preview; null when it is not a picture.</summary>
-    /// <param name="id">The work.</param>
+    /// <param name="id">The work whose folder the picture goes into.</param>
     /// <param name="number">The picture's number in it.</param>
     /// <param name="seed">The seed it was made from.</param>
-    /// <param name="drawn">The PNG file.</param>
+    /// <param name="drawn">The PNG file the engine wrote, which is moved, not copied.</param>
     /// <param name="mark">What the picture is to say of itself; nothing when null.</param>
     DrawnPicture? Keep(Guid id, int number, int seed, string drawn, PictureMark? mark = null);
 

@@ -44,21 +44,32 @@ public sealed class WorkContractTests(ImageryServerProgram imagery)
     }
 
     [Fact]
-    public async Task Edit_OfTwoPhotos_SavesThePictureAndShowsIt()
+    public async Task Edit_OfTwoPhotos_SavesThePicture()
     {
         await using McpClient client = await imagery.ConnectedAsync();
         string file = Path.Combine(imagery.Pictures, "edited", "car.png");
-        string[] photos = [imagery.WriteScene("car.png"), imagery.WriteNight("road.png")];
 
-        CallToolResult answer = await client.CallToolAsync("imagery_edit", Editing(photos, file, ("seeds", new[] { 7 })));
+        CallToolResult answer = await EditTwoAsync(client, file);
 
         Assert.True(answer.IsOk(), answer.Text());
         Assert.StartsWith("job://imagery/edit/", answer.Report()!.Uri, StringComparison.Ordinal);
         Assert.Equal((file, 7), (answer.Data()!["result"]!["pictures"]![0]!["file"]!.GetValue<string>(), answer.Data()!["result"]!["pictures"]![0]!["seed"]!.GetValue<int>()));
         Assert.Equal("qwen-image-edit-2511", answer.Data()!["result"]!["model"]!.GetValue<string>());
         Assert.True(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task Edit_OfTwoPhotos_ShowsASmallCopyOfThePicture()
+    {
+        await using McpClient client = await imagery.ConnectedAsync();
+
+        CallToolResult answer = await EditTwoAsync(client, Path.Combine(imagery.Pictures, "edited", "shown-car.png"));
+
         Assert.Equal("image/jpeg", Assert.Single(answer.Content.OfType<ImageContentBlock>()).MimeType);
     }
+
+    private async Task<CallToolResult> EditTwoAsync(McpClient client, string file) =>
+        await client.CallToolAsync("imagery_edit", Editing([imagery.WriteScene("car.png"), imagery.WriteNight("road.png")], file, ("seeds", new[] { 7 })));
 
     [Theory]
     [InlineData("photos", 0)]

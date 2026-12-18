@@ -20,7 +20,7 @@ internal static class PictureKinds
                 _ => ".png"
             };
 
-            return number.ToString(CultureInfo.InvariantCulture) + ending;
+            return string.Create(CultureInfo.InvariantCulture, $"{number}{ending}");
         }
     }
 }

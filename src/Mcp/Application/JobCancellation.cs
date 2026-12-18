@@ -6,7 +6,7 @@ using Snail.Sdk.Mcp.Hosting.Jobs;
 namespace Snail.MCP.Imagery.Application;
 
 /// <summary>Stops the jobs of this server.</summary>
-/// <param name="jobs">The jobs.</param>
+/// <param name="jobs">Every job of this server, whatever its kind.</param>
 public sealed class JobCancellation(Jobs jobs)
 {
     private const string Installations = $"job://{ImagerySettings.Name}/{JobKinds.Install}/";

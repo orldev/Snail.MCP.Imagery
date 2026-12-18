@@ -23,7 +23,8 @@ internal sealed class ModelRegistry(
     IOptions<ServerSettings> settings)
 {
     /// <summary>How long after its last work a model still counts as used.</summary>
-    private static readonly TimeSpan Recent = TimeSpan.FromDays(30);
+    /// <summary>How long a model stays needed after its last work; one unused longer is marked as one to delete.</summary>
+    public static readonly TimeSpan Recent = TimeSpan.FromDays(30);
 
     private readonly Lock _gate = new();
 

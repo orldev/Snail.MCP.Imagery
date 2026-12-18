@@ -7,6 +7,9 @@ public sealed record SearchParameters(IReadOnlyList<string> Pictures)
     /// <summary>The most pictures a search answers with.</summary>
     public const int MaxFound = 100;
 
+    /// <summary>How many pictures a search answers with when the call does not say: enough to find one among, few enough to open.</summary>
+    public const int DefaultFound = 10;
+
     /// <summary>What they show; left out when the search goes by a picture.</summary>
     public string? Words { get; init; }
 
@@ -14,7 +17,7 @@ public sealed record SearchParameters(IReadOnlyList<string> Pictures)
     public string? Like { get; init; }
 
     /// <summary>How many to answer with.</summary>
-    public int Most { get; init; } = 10;
+    public int Most { get; init; } = DefaultFound;
 
     /// <summary>The model; the server's usual one when it is left out.</summary>
     public string? Model { get; init; }

@@ -238,7 +238,7 @@ public sealed class ImageryServerProgram : IAsyncLifetime
     {
         string program = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "bin")).FullName, name);
 
-        File.WriteAllText(program, script + "\n");
+        File.WriteAllText(program, $"{script}\n");
         File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 

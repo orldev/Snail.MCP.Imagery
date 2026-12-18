@@ -9,12 +9,12 @@ public interface ILocalFiles
 {
     /// <summary>Why a picture cannot be sent; null when it can.</summary>
     /// <param name="name">The parameter that names it.</param>
-    /// <param name="picture">Its path.</param>
+    /// <param name="picture">The path the call gave, absolute or not.</param>
     AnswerFailure? ProblemOfPicture(string name, string picture);
 
     /// <summary>Why nothing can be saved as <paramref name="file"/>; null when it can.</summary>
     /// <remarks>Asked before the work and not after minutes of it: the folder is made, and tried with an empty file.</remarks>
-    /// <param name="file">The path.</param>
+    /// <param name="file">The path the call gave, absolute or not.</param>
     /// <param name="extension">What it has to end with.</param>
     AnswerFailure? ProblemOfPlace(string file, string extension);
 

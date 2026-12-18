@@ -23,15 +23,6 @@ internal static class Refusals
     /// <summary>The enlargement has no picture.</summary>
     public static ImageryError NoLargerPicture { get; } = new("The enlargement has no picture.", "It has one once its report says it is enlarged.", ErrorTypes.NotFound);
 
-    /// <summary>No such address.</summary>
-    public static ImageryError NoAddress { get; } = new("The server has no such address.", "The addresses are /drawings/{id}, /cutouts/{id}, /enlargements/{id}, /embeddings, /models, /models/unlisted, /models/{name}, /status and /health.", ErrorTypes.Arguments);
-
-    /// <summary>The key is missing or unknown.</summary>
-    public static ImageryError NoKey { get; } = new("The key is missing or unknown.", "Send the key the server gave this client: Authorization: Bearer <key>.", ErrorTypes.Unauthorized);
-
-    /// <summary>The key is known and may not touch the models.</summary>
-    public static ImageryError NoModelManagement { get; } = new("This key may not add, install or remove models.", "Use a key whose client has CanManageModels set in the server's settings.", ErrorTypes.Forbidden);
-
     /// <summary>A picture whose file begins well and breaks off.</summary>
     public static ImageryError Damaged { get; } = new("The picture is damaged: it cannot be decoded to its end.", "Send a whole PNG, JPEG or WebP file.", ErrorTypes.Arguments);
 

@@ -2,10 +2,17 @@
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Snail.Sdk.Mcp.Testing" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../src/Mcp/Snail.MCP.Imagery.csproj" />
+    <ProjectReference Include="../src/Server/Snail.Imagery.Server.csproj" />
+  </ItemGroup>
+
+  <!-- The vocabulary of the stand-in network the tests read words with: the same pieces, a few hundred of them. -->
+  <ItemGroup>
+    <None Include="../tests/Networks/pieces.model" Link="Networks/pieces.model" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

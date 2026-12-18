@@ -7,10 +7,10 @@ using Snail.Toolkit.Imagery;
 namespace Snail.MCP.Imagery.Application.Batches;
 
 /// <summary>One batch on its way: a few items at a time, and one that fails does not stop the others.</summary>
-/// <typeparam name="TItem">An item.</typeparam>
+/// <typeparam name="TItem">What one call is made for: a picture or a drawing.</typeparam>
 /// <typeparam name="TDone">What an answer says of one that is done.</typeparam>
 /// <param name="step">What is done with each.</param>
-/// <param name="items">The items.</param>
+/// <param name="items">Everything the call asks for, done a few at a time.</param>
 /// <param name="progress">Told after each item.</param>
 internal sealed class BatchRun<TItem, TDone>(BatchStep<TItem, TDone> step, IReadOnlyList<TItem> items, IProgress<JobProgress> progress)
     where TDone : class

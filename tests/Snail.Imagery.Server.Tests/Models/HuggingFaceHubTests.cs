@@ -13,7 +13,7 @@ public sealed class HuggingFaceHubTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     [Fact]
-    public async Task Download_AsksForTheFoldersOfOneRevision()
+    public async Task Download_OfAModel_AsksHfForItsFoldersAtOneRevision()
     {
         ImageryError? failure = await Hub("""echo "$@" > "$HF_HUB_CACHE/told" """).DownloadAsync(ServerFolder.ZImage, CancellationToken.None);
 

@@ -1,8 +1,7 @@
-using Microsoft.Extensions.Options;
 using Snail.Imagery.Server.Application.Cutouts;
+using Snail.Imagery.Server.Application.Models;
 using Snail.Imagery.Server.Application.Ports;
 using Snail.Imagery.Server.Application.Queue;
-using Snail.Imagery.Server.Configuration;
 using Snail.Imagery.Server.Domain;
 using Snail.Imagery.Server.Domain.Cutouts;
 using Snail.Imagery.Server.Domain.Models;
@@ -40,7 +39,7 @@ internal static class CutoutEndpoints
         HttpRequest request,
         WorkQueue queue,
         IPictureFolders pictures,
-        IOptions<ServerSettings> settings,
+        ModelChoice models,
         CancellationToken cancellationToken)
     {
         (SentPicture<CutoutRequest>? sent, HttpRefusal? unread) = await SentPictures.ReadAsync(request, ServerJson.Default.CutoutRequest, Example, cancellationToken);
@@ -59,7 +58,7 @@ internal static class CutoutEndpoints
         if (SourcePicture.ProblemOf(source) is { } unfit)
             return unfit.ToResult();
 
-        KnownModel model = BuiltInModels.Find(cutout.Model ?? settings.Value.DefaultFor(CutoutRules.PurposeOf(cutout)))!;
+        KnownModel model = models.For(cutout.Model, CutoutRules.PurposeOf(cutout));
 
         return Answers.Of(queue.Ask(caller.Name, id, new CutoutTask(cutout, source!), model, uploaded.Paths));
     }

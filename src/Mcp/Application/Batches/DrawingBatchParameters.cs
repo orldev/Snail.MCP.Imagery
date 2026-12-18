@@ -4,8 +4,8 @@ using Snail.Toolkit.Imagery;
 namespace Snail.MCP.Imagery.Application.Batches;
 
 /// <summary>Drawings from words somebody wants in one go.</summary>
-/// <param name="Drawings">The drawings.</param>
-/// <param name="Folder">Where they go.</param>
+/// <param name="Drawings">Each with its name, its words and its own settings.</param>
+/// <param name="Folder">The folder every file goes into, named after its drawing.</param>
 public sealed record DrawingBatchParameters(IReadOnlyList<WantedDrawing> Drawings, string Folder)
 {
     /// <summary>How many pictures of each, unless it says otherwise.</summary>

@@ -55,7 +55,49 @@ public sealed class HistoryStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task AddSourcesAndFile_ToKnownWork_AreFoundByNameAndByHash()
+    public async Task AddSourcesAndFile_ToKnownWork_AreFoundByTheNamesOfTheirFiles()
+    {
+        await KnownWorkAsync();
+
+        Assert.Equal(["a lemon"], Found(Everything with { Words = ["kitchen", "yellow", "LEMON"], Kind = WorkKind.Editing }));
+    }
+
+    [Fact]
+    public async Task AddSourcesAndFile_ToKnownWork_AreNotFoundByTheirFolders()
+    {
+        await KnownWorkAsync();
+
+        Assert.Empty(Found(Everything with { Words = ["photos"] }));
+    }
+
+    [Fact]
+    public async Task Search_OfAnotherKind_LeavesTheWorkOut()
+    {
+        await KnownWorkAsync();
+
+        Assert.Empty(Found(Everything with { Kind = WorkKind.Drawing }));
+    }
+
+    /// <summary>A file is made when its work ends: a search for what made it before then finds nothing.</summary>
+    [Fact]
+    public async Task FindMaker_OfASavedFile_IsItsWorkFromTheMomentItEnded()
+    {
+        (HistoryEntry entry, _, WorkFile saved) = await KnownWorkAsync();
+
+        Assert.Equal(entry.Id, Maker(saved.Hash, Noon.AddTicks(1))?.Entry.Id);
+        Assert.Null(Maker(saved.Hash, Noon));
+    }
+
+    [Fact]
+    public async Task FindMaker_OfAPictureAWorkBeganWith_IsNone()
+    {
+        (_, WorkFile source, _) = await KnownWorkAsync();
+
+        Assert.Null(Maker(source.Hash, DateTimeOffset.MaxValue));
+    }
+
+    /// <summary>An editing that ended at noon, of a photo of a kitchen, saved as a yellow picture.</summary>
+    private async Task<(HistoryEntry Entry, WorkFile Source, WorkFile Saved)> KnownWorkAsync()
     {
         HistoryEntry entry = Made("a lemon", Noon) with { Kind = WorkKind.Editing };
         WorkFile source = WorkFile.Of(1, "/photos/Kitchen.jpg", [1]);
@@ -65,12 +107,7 @@ public sealed class HistoryStoreTests : IDisposable
         Store().AddSources(entry.Id, [source]);
         Store().AddFile(entry.Id, saved);
 
-        Assert.Equal(["a lemon"], Found(Everything with { Words = ["kitchen", "yellow", "LEMON"], Kind = WorkKind.Editing }));
-        Assert.Empty(Found(Everything with { Words = ["photos"] }));
-        Assert.Empty(Found(Everything with { Kind = WorkKind.Drawing }));
-        Assert.Equal(entry.Id, Maker(saved.Hash, Noon.AddTicks(1))?.Entry.Id);
-        Assert.Null(Maker(source.Hash, DateTimeOffset.MaxValue));
-        Assert.Null(Maker(saved.Hash, Noon));
+        return (entry, source, saved);
     }
 
     /// <summary>The store of the history could not write the entry: its files have nowhere to go, and nobody is told of it twice.</summary>

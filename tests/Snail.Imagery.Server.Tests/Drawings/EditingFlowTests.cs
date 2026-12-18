@@ -33,6 +33,15 @@ public sealed class EditingFlowTests : IDisposable
         Assert.Equal((DrawingState.Drawn, "qwen-image-edit-2511", 8), (report.State, report.Model, report.Steps));
         Assert.Equal((1, 5, 1184, 880), Assert.Single(report.Pictures) is var picture ? (picture.Number, picture.Seed, picture.Width, picture.Height) : default);
         Assert.NotNull(await client.Drawings.ReadPictureAsync(report.Id, 1));
+    }
+
+    [Fact]
+    public async Task Edit_WhenItEnds_LeavesNoPhotoOnTheServer()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        DrawingReport report = await server.Client().Drawings.EditAsync([Photo(800, 600)], Request);
+
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "sources")));
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "arrivals")));
         Assert.Empty(Directory.GetFiles(Path.Combine(_folder.Data, "pictures", report.Id.ToString("D")), "photo-*"));
@@ -157,10 +166,19 @@ public sealed class EditingFlowTests : IDisposable
         ImageryClient client = server.Client();
 
         ImageryError photos = await RefusalOf(() => client.Drawings.StartEditingAsync(Guid.CreateVersion7(), [Photo(64, 64)], Request with { Model = "flux2-klein-4b" }));
-        ImageryError words = await RefusalOf(() => client.Drawings.StartAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
 
-        Assert.Equal((ErrorTypes.Arguments, ErrorTypes.Arguments), (photos.Type, words.Type));
+        Assert.Equal(ErrorTypes.Arguments, photos.Type);
         Assert.Contains("qwen-image-edit-2511", photos.Hint, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Start_WithAModelThatOnlyEdits_IsRefusedWithoutPointingBackToIt()
+    {
+        await using HostedServer server = new(_folder, new HeldDrawingEngine());
+
+        ImageryError words = await RefusalOf(() => server.Client().Drawings.StartAsync(Guid.CreateVersion7(), Request with { Model = "qwen-image-edit-2511" }));
+
+        Assert.Equal(ErrorTypes.Arguments, words.Type);
         Assert.DoesNotContain("qwen-image-edit-2511", words.Hint, StringComparison.Ordinal);
     }
 

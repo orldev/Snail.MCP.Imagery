@@ -7,7 +7,7 @@ namespace Snail.Imagery.Server.Adapters.Onnx;
 internal static class UnitVectors
 {
     /// <summary>Asks <paramref name="network"/> about <paramref name="count"/> things at once.</summary>
-    /// <param name="network">The network.</param>
+    /// <param name="network">The ONNX session that looks at pictures or at words.</param>
     /// <param name="input">All it is given.</param>
     /// <param name="output">The name of the answer that has one vector for each thing.</param>
     /// <param name="count">How many things they are.</param>

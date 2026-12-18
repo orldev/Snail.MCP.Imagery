@@ -67,7 +67,24 @@ public sealed class AdditionTests : IDisposable
 
         Assert.All(added, model => Assert.Equal("one", model.Name));
         Assert.Single(await client.Models.GetAllAsync(), model => model.IsAdded);
-        Assert.Equal("flux2-klein-4b", (await client.Models.AddAsync(new ModelAddition { Repository = ServerFolder.Flux.Repository })).Name);
+    }
+
+    [Fact]
+    public async Task Add_TheRepositoryOfABuiltInModel_FindsThatModel()
+    {
+        await using HostedServer server = With(WrittenHub.Whole("a/one", madeFrom: Turbo));
+
+        Assert.Equal("flux2-klein-4b", (await server.Client().Models.AddAsync(new ModelAddition { Repository = ServerFolder.Flux.Repository })).Name);
+    }
+
+    [Fact]
+    public async Task Add_AgainForAnotherPurpose_IsRefusedAsAConflict()
+    {
+        await using HostedServer server = With(WrittenHub.Whole("a/one", madeFrom: Turbo));
+        ImageryClient client = server.Client();
+        ModelAddition addition = new() { Repository = "a/one" };
+        await client.Models.AddAsync(addition);
+
         Assert.Equal(ErrorTypes.Conflict, (await RefusalOf(client, addition with { Purpose = ModelPurpose.Editing })).Type);
     }
 

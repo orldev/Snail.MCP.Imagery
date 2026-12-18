@@ -62,7 +62,7 @@ internal static class ServerRegistration
             app.MapEmbeddings();
             app.MapModels();
             app.MapStatus();
-            app.MapFallback(() => new HttpRefusal(StatusCodes.Status404NotFound, Refusals.NoAddress).ToResult());
+            app.MapFallback(() => new HttpRefusal(StatusCodes.Status404NotFound, HttpRefusals.NoAddress).ToResult());
 
             return app;
         }
