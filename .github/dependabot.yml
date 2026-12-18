@@ -1,12 +1,15 @@
 # Dependabot keeps the actions the workflows call and the packages Directory.Packages.props pins current: every two
 # months, at 06:00 UTC on the first day of an odd month (there is no two-month interval, so a cron names the months),
-# the actions in one pull request, the packages' minor and patch updates in another, each major update in its own.
-# Security updates do not wait for the schedule. The shared workflows are called by their major tag (@v1): Dependabot
-# proposes the next major when Snail.Sdk releases one.
-# Snail.Sdk and its levels come in one pull request of their own, a major update too: global.json names them apart,
-# but they are released together and build only at one version.
-# ModelContextProtocol's packages come in one pull request too, a major update included: apart, the server pinned the new
-# ModelContextProtocol while ModelContextProtocol.AspNetCore still asked for the old one, and restore refused it (NU1608).
+# the actions in one pull request, the packages' minor and patch updates in another. Security updates do not wait for
+# the schedule. The shared workflows are called by their major tag (@v1): Dependabot proposes the next major when
+# Snail.Sdk releases one.
+# A package's major update is never proposed. Microsoft.Extensions 11 and its kin belong to .NET 11 and move with the
+# target framework, and a library that took one alone would force it on every consumer; any other major is a break.
+# Both are raised by hand.
+# Snail.Sdk and its levels come in one pull request of their own: global.json names them apart, but they are released
+# together and build only at one version.
+# ModelContextProtocol is never proposed here: the tests pin it, but ModelContextProtocol.AspNetCore comes with
+# Snail.Sdk.Mcp and asks for its own version exactly, so restore refuses any other (NU1608). It moves with Snail.Sdk.Mcp.
 
 version: 2
 updates:
@@ -32,3 +35,7 @@ updates:
       packages:
         patterns: ['*']
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'ModelContextProtocol*'
