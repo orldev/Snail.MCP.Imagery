@@ -46,4 +46,51 @@ public sealed class CleanCutoutTests
 
         Assert.All(cutout.Pixels, pixel => Assert.Equal(0, pixel.Alpha));
     }
+
+    /// <summary>The planes are rented from a pool, so a cutout after another of a different size must not carry anything of it.</summary>
+    [Fact]
+    public void Of_AfterAnotherPicture_GivesTheSameCutout()
+    {
+        using SKBitmap picture = Painted(120, 80, 7);
+        using SKBitmap mask = Masked(120, 80, 7);
+        using SKBitmap other = Painted(300, 260, 11);
+        using SKBitmap otherMask = Masked(300, 260, 11);
+
+        using SKBitmap first = CleanCutout.Of(picture, mask);
+        using SKBitmap between = CleanCutout.Of(other, otherMask);
+        using SKBitmap again = CleanCutout.Of(picture, mask);
+
+        Assert.Equal(first.Bytes, again.Bytes);
+    }
+
+    private static SKBitmap Painted(int width, int height, int seed)
+    {
+        Random random = new(seed);
+        SKBitmap picture = new(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+                picture.SetPixel(x, y, new SKColor((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256)));
+        }
+
+        return picture;
+    }
+
+    private static SKBitmap Masked(int width, int height, int seed)
+    {
+        Random random = new(seed);
+        SKBitmap mask = new(width, height, SKColorType.Gray8, SKAlphaType.Opaque);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                byte share = (byte)random.Next(256);
+                mask.SetPixel(x, y, new SKColor(share, share, share));
+            }
+        }
+
+        return mask;
+    }
 }
